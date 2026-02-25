@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "362511139009",
+    "project_id": "clone-97676",
+    "storage_bucket": "clone-97676.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:362511139009:android:00f11263a130898ee05440",
+        "android_client_info": {
+          "package_name": "com.example.machine_test"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB8-pgSUezbddtZIhzVrNV7OPNS6zD9U60"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
