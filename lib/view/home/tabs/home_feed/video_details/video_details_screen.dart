@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../bloc/video_download_cubit.dart';
@@ -22,6 +23,8 @@ class VideoDetailsScreen extends StatelessWidget {
           children: [
             CustomVideoPlayer(videoUrl: video.videoUrl),
             const SizedBox(height: 16),
+            _VideoActionsSection(video: video),
+            const SizedBox(height: 16),
             Text(
               video.title,
               style: Theme.of(context).textTheme.titleLarge,
@@ -38,8 +41,6 @@ class VideoDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             ExpandableText(text: video.description),
-            const SizedBox(height: 20),
-            const _DownloadSection(),
           ],
         ),
       ),
@@ -47,56 +48,171 @@ class VideoDetailsScreen extends StatelessWidget {
   }
 }
 
-class _DownloadSection extends StatelessWidget {
-  const _DownloadSection();
+enum _Reaction { none, like, dislike }
+
+class _VideoActionsSection extends StatefulWidget {
+  const _VideoActionsSection({required this.video});
+
+  final VideoItem video;
+
+  @override
+  State<_VideoActionsSection> createState() => _VideoActionsSectionState();
+}
+
+class _VideoActionsSectionState extends State<_VideoActionsSection> {
+  _Reaction _reaction = _Reaction.none;
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<VideoDownloadCubit, VideoDownloadState>(
       builder: (context, state) {
         final cubit = context.read<VideoDownloadCubit>();
+        final isDownloading = state.status == VideoDownloadStatus.downloading;
+        final isDownloaded = state.status == VideoDownloadStatus.downloaded;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                _ActionButton(
+                  icon: Icons.thumb_up_alt_rounded,
+                  activeIcon: Icons.thumb_up_rounded,
+                  label: 'Like',
+                  selected: _reaction == _Reaction.like,
+                  onTap: () => setState(() {
+                    _reaction = _reaction == _Reaction.like
+                        ? _Reaction.none
+                        : _Reaction.like;
+                  }),
+                ),
+                _ActionButton(
+                  icon: Icons.thumb_down_alt_rounded,
+                  activeIcon: Icons.thumb_down_rounded,
+                  label: 'Dislike',
+                  selected: _reaction == _Reaction.dislike,
+                  onTap: () => setState(() {
+                    _reaction = _reaction == _Reaction.dislike
+                        ? _Reaction.none
+                        : _Reaction.dislike;
+                  }),
+                ),
+                _ActionButton(
+                  icon: Icons.share_outlined,
+                  activeIcon: Icons.share_rounded,
+                  label: 'Share',
+                  selected: false,
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(text: widget.video.videoUrl),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Video link copied')),
+                    );
+                  },
+                ),
+                _ActionButton(
+                  icon: Icons.download_rounded,
+                  activeIcon: Icons.check_circle_rounded,
+                  label: isDownloading
+                      ? 'Downloading'
+                      : isDownloaded
+                      ? 'Downloaded'
+                      : 'Download',
+                  selected: isDownloaded,
+                  onTap: isDownloading
+                      ? null
+                      : isDownloaded
+                      ? cubit.reset
+                      : cubit.startDownload,
+                  progress: isDownloading ? state.progress : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             if (state.status == VideoDownloadStatus.downloading) ...[
               LinearProgressIndicator(value: state.progress),
               const SizedBox(height: 8),
               Text('Downloading ${(state.progress * 100).toInt()}%'),
-              const SizedBox(height: 12),
             ],
             if (state.status == VideoDownloadStatus.failure &&
                 state.errorMessage != null) ...[
+              const SizedBox(height: 8),
               Text(
                 state.errorMessage!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-              const SizedBox(height: 12),
             ],
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: state.status == VideoDownloadStatus.downloading
-                    ? null
-                    : state.status == VideoDownloadStatus.downloaded
-                    ? cubit.reset
-                    : cubit.startDownload,
-                icon: Icon(
-                  state.status == VideoDownloadStatus.downloaded
-                      ? Icons.check_circle_rounded
-                      : Icons.download_rounded,
-                ),
-                label: Text(
-                  state.status == VideoDownloadStatus.downloading
-                      ? 'Downloading...'
-                      : state.status == VideoDownloadStatus.downloaded
-                      ? 'Downloaded (Tap to reset)'
-                      : 'Download',
-                ),
-              ),
-            ),
           ],
         );
       },
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.progress,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback? onTap;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AnimatedScale(
+      scale: selected ? 1.08 : 1,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutBack,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (progress == null)
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(
+                    selected ? activeIcon : icon,
+                    key: ValueKey<bool>(selected),
+                    size: 20,
+                  ),
+                )
+              else
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 2.2,
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Text(label),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
