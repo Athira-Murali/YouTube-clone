@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import '../../shared/video_item.dart';
 
 class VideoCard extends StatelessWidget {
-  const VideoCard({super.key, required this.video});
+  const VideoCard({super.key, required this.video, required this.onTap});
 
   final VideoItem video;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +15,7 @@ class VideoCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {},
+        onTap: onTap,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -59,4 +60,3 @@ class VideoCard extends StatelessWidget {
     );
   }
 }
-
