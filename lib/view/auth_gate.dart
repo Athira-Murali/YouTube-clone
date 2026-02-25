@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:machine_test/view/login/login.dart';
 import '../services/auth_service.dart';
 import '../services/session_service.dart';
+import 'home/app_tab.dart';
 import 'home/home_page.dart';
 
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
+  const AuthGate({super.key, this.initialTab = AppTab.home});
+
+  final AppTab initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +26,7 @@ class AuthGate extends StatelessWidget {
         final user = data?.user;
         final hasValidSession = data?.hasValidSession ?? false;
         if (user == null || !hasValidSession) return const LoginChoicePage();
-        return const HomePage();
+        return HomePage(initialTab: initialTab);
       },
     );
   }

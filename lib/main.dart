@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_controller.dart';
 import 'view/auth_gate.dart';
+import 'view/home/app_tab.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +46,14 @@ class _MyAppState extends State<MyApp> {
             themeMode: themeMode,
             theme: AppThemes.light,
             darkTheme: AppThemes.dark,
-            home: const AuthGate(),
+            onGenerateRoute: (settings) {
+              final initialTab = AppTabX.fromRouteName(settings.name);
+              return MaterialPageRoute(
+                settings: settings,
+                builder: (_) => AuthGate(initialTab: initialTab),
+              );
+            },
+            initialRoute: '/',
           );
         },
       ),
