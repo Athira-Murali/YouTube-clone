@@ -22,6 +22,8 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   bool _showSeekIndicator = false;
   bool _lastSeekWasBackward = false;
   Timer? _seekIndicatorTimer;
+  double _zoomScale = 1.0;
+  double _baseZoomScale = 1.0;
 
   @override
   void initState() {
@@ -136,6 +138,22 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     });
   }
 
+  void _handleScaleStart(ScaleStartDetails details) {
+    _baseZoomScale = _zoomScale;
+  }
+
+  void _handleScaleUpdate(ScaleUpdateDetails details) {
+    final nextScale = (_baseZoomScale * details.scale).clamp(1.0, 3.0);
+    if ((nextScale - _zoomScale).abs() < 0.01) return;
+    setState(() => _zoomScale = nextScale);
+  }
+
+  void _handleScaleEnd(ScaleEndDetails details) {
+    if (_zoomScale < 1.02) {
+      setState(() => _zoomScale = 1.0);
+    }
+  }
+
   Future<void> _openFullscreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -178,11 +196,28 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
                   if (!isReady) return;
                   _handleDoubleTapSeek();
                 },
+                onScaleStart: (details) {
+                  if (!isReady) return;
+                  _handleScaleStart(details);
+                },
+                onScaleUpdate: (details) {
+                  if (!isReady) return;
+                  _handleScaleUpdate(details);
+                },
+                onScaleEnd: (details) {
+                  if (!isReady) return;
+                  _handleScaleEnd(details);
+                },
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
                     if (isReady)
-                      VideoPlayer(_controller)
+                      ClipRect(
+                        child: Transform.scale(
+                          scale: _zoomScale,
+                          child: VideoPlayer(_controller),
+                        ),
+                      )
                     else
                       const Center(child: CircularProgressIndicator()),
 
@@ -248,6 +283,8 @@ class _FullscreenVideoPlayerScreenState
   bool _showSeekIndicator = false;
   bool _lastSeekWasBackward = false;
   Timer? _seekIndicatorTimer;
+  double _zoomScale = 1.0;
+  double _baseZoomScale = 1.0;
 
   @override
   void initState() {
@@ -359,6 +396,22 @@ class _FullscreenVideoPlayerScreenState
     });
   }
 
+  void _handleScaleStart(ScaleStartDetails details) {
+    _baseZoomScale = _zoomScale;
+  }
+
+  void _handleScaleUpdate(ScaleUpdateDetails details) {
+    final nextScale = (_baseZoomScale * details.scale).clamp(1.0, 3.0);
+    if ((nextScale - _zoomScale).abs() < 0.01) return;
+    setState(() => _zoomScale = nextScale);
+  }
+
+  void _handleScaleEnd(ScaleEndDetails details) {
+    if (_zoomScale < 1.02) {
+      setState(() => _zoomScale = 1.0);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isReady = widget.controller.value.isInitialized;
@@ -381,6 +434,18 @@ class _FullscreenVideoPlayerScreenState
               if (!isReady) return;
               _handleDoubleTapSeek();
             },
+            onScaleStart: (details) {
+              if (!isReady) return;
+              _handleScaleStart(details);
+            },
+            onScaleUpdate: (details) {
+              if (!isReady) return;
+              _handleScaleUpdate(details);
+            },
+            onScaleEnd: (details) {
+              if (!isReady) return;
+              _handleScaleEnd(details);
+            },
             child: SafeArea(
               child: Center(
                 child: AspectRatio(
@@ -391,7 +456,12 @@ class _FullscreenVideoPlayerScreenState
                     alignment: Alignment.center,
                     children: [
                       if (isReady)
-                        VideoPlayer(widget.controller)
+                        ClipRect(
+                          child: Transform.scale(
+                            scale: _zoomScale,
+                            child: VideoPlayer(widget.controller),
+                          ),
+                        )
                       else
                         const Center(child: CircularProgressIndicator()),
 
