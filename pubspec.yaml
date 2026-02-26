@@ -22,6 +22,9 @@ dependencies:
   screen_brightness: ^2.1.7
   volume_controller: ^3.4.1
   background_downloader: ^9.5.3
+  flutter_local_notifications: ^20.1.0
+  path: ^1.9.1
+  path_provider: ^2.1.5
 
 
 dev_dependencies:

@@ -3,6 +3,7 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../bloc/download_status_cubit.dart';
+import '../../../../services/file_management_service.dart';
 
 class DownloadManagementTab extends StatefulWidget {
   const DownloadManagementTab({super.key});
@@ -13,13 +14,48 @@ class DownloadManagementTab extends StatefulWidget {
 
 class _DownloadManagementTabState extends State<DownloadManagementTab>
     with AutomaticKeepAliveClientMixin<DownloadManagementTab> {
+  final FileManagementService _fileService = FileManagementService.instance;
+  bool _isFilesLoading = true;
+  int _totalDownloadedBytes = 0;
+  List<ManagedFile> _files = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshFiles();
+  }
+
+  Future<void> _refreshFiles() async {
+    final files = await _fileService.listDownloadedFiles();
+    final total = files.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+    if (!mounted) return;
+    setState(() {
+      _files = files;
+      _totalDownloadedBytes = total;
+      _isFilesLoading = false;
+    });
+  }
+
+  Future<void> _deleteFile(String path) async {
+    await _fileService.deleteFile(path);
+    await _refreshFiles();
+  }
+
+  Future<void> _deleteAllFiles() async {
+    await _fileService.deleteAllDownloads();
+    await _refreshFiles();
+  }
+
   @override
   bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return BlocBuilder<DownloadStatusCubit, DownloadStatusState>(
+    return BlocConsumer<DownloadStatusCubit, DownloadStatusState>(
+      listener: (context, state) {
+        _refreshFiles();
+      },
       builder: (context, state) {
         final cubit = context.read<DownloadStatusCubit>();
         return ListView(
@@ -37,16 +73,69 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
               title: const Text('Smart downloads'),
             ),
             const SizedBox(height: 8),
-            const ListTile(
-              leading: Icon(Icons.storage_rounded),
-              title: Text('Storage used'),
-              subtitle: Text('1.2 GB of 8 GB'),
+            ListTile(
+              leading: const Icon(Icons.storage_rounded),
+              title: const Text('Storage used'),
+              subtitle: Text(
+                _isFilesLoading
+                    ? 'Calculating...'
+                    : '${_formatBytes(_totalDownloadedBytes)} in downloads',
+              ),
             ),
             const ListTile(
               leading: Icon(Icons.speed_rounded),
               title: Text('Download quality'),
               subtitle: Text('720p'),
             ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Downloaded files',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _isFilesLoading || _files.isEmpty
+                      ? null
+                      : _deleteAllFiles,
+                  icon: const Icon(Icons.delete_sweep_rounded),
+                  label: const Text('Clear all'),
+                ),
+              ],
+            ),
+            if (_isFilesLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(),
+              )
+            else if (_files.isEmpty)
+              const ListTile(
+                leading: Icon(Icons.folder_off_rounded),
+                title: Text('No local files'),
+                subtitle: Text('Completed downloads will appear here'),
+              )
+            else
+              Column(
+                children: _files
+                    .map(
+                      (file) => ListTile(
+                        leading: const Icon(Icons.movie_rounded),
+                        title: Text(
+                          file.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(_formatBytes(file.sizeBytes)),
+                        trailing: IconButton(
+                          onPressed: () => _deleteFile(file.path),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                        ),
+                      ),
+                    )
+                    .toList(growable: false),
+              ),
             const SizedBox(height: 12),
             Text(
               'Background downloads',
@@ -123,6 +212,18 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
         );
       },
     );
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    double value = bytes / 1024;
+    var unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+      value /= 1024;
+      unitIndex++;
+    }
+    return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unitIndex]}';
   }
 
   IconData _iconForStatus(TaskStatus status) {

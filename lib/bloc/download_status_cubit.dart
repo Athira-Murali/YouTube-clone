@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../services/background_download_service.dart';
+import '../services/local_notification_service.dart';
 
 class DownloadStatusState {
   const DownloadStatusState({
@@ -38,16 +40,30 @@ class DownloadStatusState {
 }
 
 class DownloadStatusCubit extends Cubit<DownloadStatusState> {
-  DownloadStatusCubit({BackgroundDownloadService? service})
-    : _service = service ?? BackgroundDownloadService.instance,
-      super(const DownloadStatusState());
+  DownloadStatusCubit({
+    BackgroundDownloadService? service,
+    LocalNotificationService? notificationService,
+  }) : _service = service ?? BackgroundDownloadService.instance,
+       _notificationService =
+           notificationService ?? LocalNotificationService.instance,
+       super(const DownloadStatusState());
 
   final BackgroundDownloadService _service;
+  final LocalNotificationService _notificationService;
   StreamSubscription<List<DownloadEntry>>? _sub;
+  final Map<String, TaskStatus> _lastStatusByTaskId = <String, TaskStatus>{};
 
   Future<void> initialize() async {
     try {
       await _service.initialize();
+      await _notificationService.initialize();
+      _lastStatusByTaskId
+        ..clear()
+        ..addEntries(
+          _service.currentDownloads.map(
+            (entry) => MapEntry(entry.taskId, entry.status),
+          ),
+        );
       emit(
         state.copyWith(
           isLoading: false,
@@ -55,11 +71,12 @@ class DownloadStatusCubit extends Cubit<DownloadStatusState> {
           clearError: true,
         ),
       );
-      _sub ??= _service.downloadsStream.listen(
-        (items) => emit(
+      _sub ??= _service.downloadsStream.listen((items) {
+        _notifyCompletionTransitions(items);
+        emit(
           state.copyWith(isLoading: false, downloads: items, clearError: true),
-        ),
-      );
+        );
+      });
     } catch (_) {
       emit(
         state.copyWith(
@@ -114,6 +131,29 @@ class DownloadStatusCubit extends Cubit<DownloadStatusState> {
 
   void setSmartDownloads(bool value) {
     emit(state.copyWith(smartDownloads: value));
+  }
+
+  void _notifyCompletionTransitions(List<DownloadEntry> items) {
+    final nextMap = <String, TaskStatus>{
+      for (final entry in items) entry.taskId: entry.status,
+    };
+    for (final entry in items) {
+      final previousStatus = _lastStatusByTaskId[entry.taskId];
+      final becameComplete =
+          entry.status == TaskStatus.complete &&
+          previousStatus != TaskStatus.complete;
+      if (!becameComplete) continue;
+
+      unawaited(
+        _notificationService.showDownloadCompleted(
+          title: 'Download completed',
+          body: entry.title,
+        ),
+      );
+    }
+    _lastStatusByTaskId
+      ..clear()
+      ..addAll(nextMap);
   }
 
   @override
