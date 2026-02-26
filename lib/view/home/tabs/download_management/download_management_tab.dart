@@ -143,30 +143,74 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
                 subtitle: Text('Completed downloads will appear here'),
               )
             else
-              Column(
-                children: _files
-                    .map(
-                      (file) => ListTile(
-                        leading: Icon(
-                          file.isEncrypted
-                              ? Icons.lock_rounded
-                              : Icons.movie_rounded,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final crossAxisCount = width >= 900
+                      ? 4
+                      : width >= 650
+                      ? 3
+                      : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _files.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      childAspectRatio: 1.2,
+                    ),
+                    itemBuilder: (context, index) {
+                      final file = _files[index];
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    file.isEncrypted
+                                        ? Icons.lock_rounded
+                                        : Icons.movie_rounded,
+                                  ),
+                                  const Spacer(),
+                                  IconButton(
+                                    onPressed: () => _deleteFile(file.path),
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                file.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const Spacer(),
+                              Text(
+                                _formatBytes(file.sizeBytes),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                file.isEncrypted ? 'Encrypted' : 'Unencrypted',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
                         ),
-                        title: Text(
-                          file.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${_formatBytes(file.sizeBytes)} - ${file.isEncrypted ? "Encrypted" : "Unencrypted"}',
-                        ),
-                        trailing: IconButton(
-                          onPressed: () => _deleteFile(file.path),
-                          icon: const Icon(Icons.delete_outline_rounded),
-                        ),
-                      ),
-                    )
-                    .toList(growable: false),
+                      );
+                    },
+                  );
+                },
               ),
             const SizedBox(height: 12),
             Text(

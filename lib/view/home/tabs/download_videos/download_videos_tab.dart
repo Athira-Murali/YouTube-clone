@@ -1,7 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../shared/video_items.dart';
+import '../../../../services/file_management_service.dart';
+import 'widgets/download_video_item_card.dart';
 
 class DownloadVideosTab extends StatefulWidget {
   const DownloadVideosTab({super.key});
@@ -12,7 +12,29 @@ class DownloadVideosTab extends StatefulWidget {
 
 class _DownloadVideosTabState extends State<DownloadVideosTab>
     with AutomaticKeepAliveClientMixin<DownloadVideosTab> {
-  final Set<int> _downloadedIndexes = <int>{0, 2};
+  final FileManagementService _fileService = FileManagementService.instance;
+  bool _isLoading = true;
+  List<ManagedFile> _files = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshFiles();
+  }
+
+  Future<void> _refreshFiles() async {
+    final files = await _fileService.listDownloadedFiles();
+    if (!mounted) return;
+    setState(() {
+      _files = files;
+      _isLoading = false;
+    });
+  }
+
+  Future<void> _deleteFile(String filePath) async {
+    await _fileService.deleteFile(filePath);
+    await _refreshFiles();
+  }
 
   @override
   bool get wantKeepAlive => true;
@@ -20,47 +42,54 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ListView.builder(
-      key: const PageStorageKey('download-videos-list'),
-      itemCount: videoItems.length,
-      itemBuilder: (context, index) {
-        final video = videoItems[index];
-        final downloaded = _downloadedIndexes.contains(index);
-        return ListTile(
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: CachedNetworkImage(
-              imageUrl: video.thumbnailUrl,
-              width: 88,
-              height: 50,
-              fit: BoxFit.cover,
-              placeholder: (context, url) =>
-                  const ColoredBox(color: Colors.black12),
-              errorWidget: (context, url, error) =>
-                  const Icon(Icons.broken_image),
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_files.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _refreshFiles,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            SizedBox(height: 120),
+            Center(child: Text('No downloaded videos in local storage')),
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final crossAxisCount = width >= 1000
+            ? 4
+            : width >= 700
+            ? 3
+            : 2;
+
+        return RefreshIndicator(
+          onRefresh: _refreshFiles,
+          child: GridView.builder(
+            key: const PageStorageKey('download-videos-grid'),
+            padding: const EdgeInsets.all(12),
+            itemCount: _files.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.05,
             ),
-          ),
-          title: Text(
-            video.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(video.channelName),
-          trailing: IconButton(
-            onPressed: () => setState(() {
-              if (downloaded) {
-                _downloadedIndexes.remove(index);
-              } else {
-                _downloadedIndexes.add(index);
-              }
-            }),
-            icon: Icon(
-              downloaded ? Icons.check_circle_rounded : Icons.download_rounded,
-            ),
+            itemBuilder: (context, index) {
+              final file = _files[index];
+              return DownloadVideoItemCard(
+                file: file,
+                onDelete: () => _deleteFile(file.path),
+              );
+            },
           ),
         );
       },
     );
   }
 }
-
