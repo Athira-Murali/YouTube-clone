@@ -124,6 +124,7 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
         final entry = cubit.entryForUrl(widget.video.videoUrl);
 
         final isDownloading = entry?.isActive ?? false;
+        final isPaused = entry?.status == TaskStatus.paused;
         final isDownloaded = entry?.status == TaskStatus.complete;
         final isFailure =
             entry?.status == TaskStatus.failed ||
@@ -181,16 +182,20 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
                   onTap: _showQualitySheet,
                 ),
                 _ActionButton(
-                  icon: Icons.download_rounded,
+                  icon: isPaused
+                      ? Icons.play_arrow_rounded
+                      : Icons.download_rounded,
                   activeIcon: Icons.check_circle_rounded,
                   label: isDownloading
-                      ? 'Downloading'
+                      ? (isPaused ? 'Resume' : 'Pause')
                       : isDownloaded
                       ? 'Downloaded'
                       : 'Download',
                   selected: isDownloaded,
                   onTap: isDownloading
-                      ? null
+                      ? () => isPaused
+                            ? cubit.resumeDownload(entry!.taskId)
+                            : cubit.pauseDownload(entry!.taskId)
                       : isDownloaded
                       ? () => cubit.removeDownload(entry!.taskId)
                       : () async {
@@ -217,7 +222,11 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
             if (isDownloading) ...[
               LinearProgressIndicator(value: progress),
               const SizedBox(height: 8),
-              Text('Downloading ${(progress * 100).toInt()}%'),
+              Text(
+                isPaused
+                    ? 'Paused at ${(progress * 100).toInt()}%'
+                    : 'Downloading ${(progress * 100).toInt()}%',
+              ),
             ],
             if (isFailure) ...[
               const SizedBox(height: 8),

@@ -158,7 +158,7 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
                           overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
-                          '${_formatBytes(file.sizeBytes)} • ${file.isEncrypted ? "Encrypted" : "Unencrypted"}',
+                          '${_formatBytes(file.sizeBytes)} - ${file.isEncrypted ? "Encrypted" : "Unencrypted"}',
                         ),
                         trailing: IconButton(
                           onPressed: () => _deleteFile(file.path),
@@ -216,10 +216,26 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
                             ],
                           ),
                           trailing: entry.isActive
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () =>
-                                      cubit.cancelDownload(entry.taskId),
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(
+                                        entry.status == TaskStatus.paused
+                                            ? Icons.play_arrow_rounded
+                                            : Icons.pause_rounded,
+                                      ),
+                                      onPressed: () =>
+                                          entry.status == TaskStatus.paused
+                                          ? cubit.resumeDownload(entry.taskId)
+                                          : cubit.pauseDownload(entry.taskId),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.close_rounded),
+                                      onPressed: () =>
+                                          cubit.cancelDownload(entry.taskId),
+                                    ),
+                                  ],
                                 )
                               : IconButton(
                                   icon: const Icon(
@@ -292,7 +308,7 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
       case TaskStatus.waitingToRetry:
         return 'Waiting to retry';
       case TaskStatus.paused:
-        return 'Paused';
+        return 'Paused - tap play to resume';
     }
   }
 }

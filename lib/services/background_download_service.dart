@@ -108,6 +108,34 @@ class BackgroundDownloadService {
     await _refreshEntries();
   }
 
+  Future<void> pauseDownload(String taskId) async {
+    await initialize();
+    final task = await _downloadTaskForTaskId(taskId);
+    if (task == null) {
+      throw const FileSystemException('Download task not found');
+    }
+
+    final paused = await _downloader.pause(task);
+    if (!paused) {
+      throw const FileSystemException('Failed to pause download');
+    }
+    await _refreshEntries();
+  }
+
+  Future<void> resumeDownload(String taskId) async {
+    await initialize();
+    final task = await _downloadTaskForTaskId(taskId);
+    if (task == null) {
+      throw const FileSystemException('Download task not found');
+    }
+
+    final resumed = await _downloader.resume(task);
+    if (!resumed) {
+      throw const FileSystemException('Failed to resume download');
+    }
+    await _refreshEntries();
+  }
+
   Future<void> removeDownload(String taskId, {bool deleteFile = false}) async {
     await initialize();
     final record = await _downloader.database.recordForId(taskId);
@@ -174,6 +202,12 @@ class BackgroundDownloadService {
       if (entry.url == url) return entry;
     }
     return null;
+  }
+
+  Future<DownloadTask?> _downloadTaskForTaskId(String taskId) async {
+    final record = await _downloader.database.recordForId(taskId);
+    if (record == null || record.task is! DownloadTask) return null;
+    return record.task as DownloadTask;
   }
 
   Future<void> _encryptCompletedDownload(String taskId) async {

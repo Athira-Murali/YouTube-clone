@@ -117,6 +117,22 @@ class DownloadStatusCubit extends Cubit<DownloadStatusState> {
     }
   }
 
+  Future<void> pauseDownload(String taskId) async {
+    try {
+      await _service.pauseDownload(taskId);
+    } catch (_) {
+      emit(state.copyWith(errorMessage: 'Failed to pause download'));
+    }
+  }
+
+  Future<void> resumeDownload(String taskId) async {
+    try {
+      await _service.resumeDownload(taskId);
+    } catch (_) {
+      emit(state.copyWith(errorMessage: 'Failed to resume download'));
+    }
+  }
+
   Future<void> removeDownload(String taskId) async {
     try {
       await _service.removeDownload(taskId, deleteFile: true);
