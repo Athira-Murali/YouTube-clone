@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class VideoEncryptionService {
@@ -11,8 +12,13 @@ class VideoEncryptionService {
 
   static final VideoEncryptionService instance = VideoEncryptionService._();
 
+  static const String encryptedExtension = '.venc';
   static const String _keyStorageName = 'video_encryption_key_b64';
   static const String _magic = 'VIDENC1';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+  );
 
   final AesGcm _algorithm = AesGcm.with256bits();
   final Random _random = Random.secure();
@@ -86,18 +92,37 @@ class VideoEncryptionService {
   Future<SecretKey> _loadOrCreateKey() async {
     if (_cachedKey != null) return _cachedKey!;
 
-    final prefs = await SharedPreferences.getInstance();
-    final existing = prefs.getString(_keyStorageName);
+    final existing = await _secureStorage.read(key: _keyStorageName);
     if (existing != null && existing.isNotEmpty) {
       final keyBytes = base64Decode(existing);
       _cachedKey = SecretKey(keyBytes);
       return _cachedKey!;
     }
 
+    final migrated = await _migrateLegacyKeyFromSharedPreferences();
+    if (migrated != null) {
+      _cachedKey = SecretKey(migrated);
+      return _cachedKey!;
+    }
+
     final keyBytes = _randomBytes(32);
-    await prefs.setString(_keyStorageName, base64Encode(keyBytes));
+    await _secureStorage.write(
+      key: _keyStorageName,
+      value: base64Encode(keyBytes),
+    );
     _cachedKey = SecretKey(keyBytes);
     return _cachedKey!;
+  }
+
+  Future<Uint8List?> _migrateLegacyKeyFromSharedPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final legacyValue = prefs.getString(_keyStorageName);
+    if (legacyValue == null || legacyValue.isEmpty) return null;
+
+    final keyBytes = base64Decode(legacyValue);
+    await _secureStorage.write(key: _keyStorageName, value: legacyValue);
+    await prefs.remove(_keyStorageName);
+    return Uint8List.fromList(keyBytes);
   }
 
   Uint8List _randomBytes(int length) {

@@ -84,7 +84,8 @@ class BackgroundDownloadService {
     final task = DownloadTask(
       taskId: taskId,
       url: url,
-      filename: '${_safeFileName(title)}-$taskId.mp4',
+      filename:
+          '${_safeFileName(title)}-$taskId${VideoEncryptionService.encryptedExtension}',
       directory: 'downloads',
       baseDirectory: BaseDirectory.applicationDocuments,
       updates: Updates.statusAndProgress,

@@ -17,6 +17,9 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
   final FileManagementService _fileService = FileManagementService.instance;
   bool _isFilesLoading = true;
   int _totalDownloadedBytes = 0;
+  int _encryptedDownloadedBytes = 0;
+  int _encryptedFileCount = 0;
+  int _totalFileCount = 0;
   List<ManagedFile> _files = const [];
 
   @override
@@ -27,11 +30,14 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
 
   Future<void> _refreshFiles() async {
     final files = await _fileService.listDownloadedFiles();
-    final total = files.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+    final summary = await _fileService.storageSummary();
     if (!mounted) return;
     setState(() {
       _files = files;
-      _totalDownloadedBytes = total;
+      _totalDownloadedBytes = summary.totalBytes;
+      _encryptedDownloadedBytes = summary.encryptedBytes;
+      _encryptedFileCount = summary.encryptedFiles;
+      _totalFileCount = summary.totalFiles;
       _isFilesLoading = false;
     });
   }
@@ -43,6 +49,11 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
 
   Future<void> _deleteAllFiles() async {
     await _fileService.deleteAllDownloads();
+    await _refreshFiles();
+  }
+
+  Future<void> _deleteEncryptedFiles() async {
+    await _fileService.deleteAllEncryptedDownloads();
     await _refreshFiles();
   }
 
@@ -80,6 +91,21 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
                 _isFilesLoading
                     ? 'Calculating...'
                     : '${_formatBytes(_totalDownloadedBytes)} in downloads',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.lock_rounded),
+              title: const Text('Encrypted local storage'),
+              subtitle: Text(
+                _isFilesLoading
+                    ? 'Calculating...'
+                    : '${_formatBytes(_encryptedDownloadedBytes)} across $_encryptedFileCount of $_totalFileCount files',
+              ),
+              trailing: TextButton(
+                onPressed: _isFilesLoading || _encryptedFileCount == 0
+                    ? null
+                    : _deleteEncryptedFiles,
+                child: const Text('Clear encrypted'),
               ),
             ),
             const ListTile(
@@ -121,13 +147,19 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
                 children: _files
                     .map(
                       (file) => ListTile(
-                        leading: const Icon(Icons.movie_rounded),
+                        leading: Icon(
+                          file.isEncrypted
+                              ? Icons.lock_rounded
+                              : Icons.movie_rounded,
+                        ),
                         title: Text(
                           file.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text(_formatBytes(file.sizeBytes)),
+                        subtitle: Text(
+                          '${_formatBytes(file.sizeBytes)} • ${file.isEncrypted ? "Encrypted" : "Unencrypted"}',
+                        ),
                         trailing: IconButton(
                           onPressed: () => _deleteFile(file.path),
                           icon: const Icon(Icons.delete_outline_rounded),

@@ -3,18 +3,36 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'video_encryption_service.dart';
+
 class ManagedFile {
   const ManagedFile({
     required this.name,
     required this.path,
     required this.sizeBytes,
     required this.modifiedAt,
+    required this.isEncrypted,
   });
 
   final String name;
   final String path;
   final int sizeBytes;
   final DateTime modifiedAt;
+  final bool isEncrypted;
+}
+
+class DownloadStorageSummary {
+  const DownloadStorageSummary({
+    required this.totalBytes,
+    required this.encryptedBytes,
+    required this.totalFiles,
+    required this.encryptedFiles,
+  });
+
+  final int totalBytes;
+  final int encryptedBytes;
+  final int totalFiles;
+  final int encryptedFiles;
 }
 
 class FileManagementService {
@@ -23,6 +41,7 @@ class FileManagementService {
   static final FileManagementService instance = FileManagementService._();
 
   static const String _downloadsFolder = 'downloads';
+  static const String encryptedExtension = VideoEncryptionService.encryptedExtension;
 
   Future<Directory> downloadsDirectory() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -47,6 +66,7 @@ class FileManagementService {
           path: entity.path,
           sizeBytes: stat.size,
           modifiedAt: stat.modified,
+          isEncrypted: _isEncryptedFilePath(entity.path),
         ),
       );
     }
@@ -55,9 +75,41 @@ class FileManagementService {
     return files;
   }
 
+  Future<List<ManagedFile>> listEncryptedDownloadedFiles() async {
+    final files = await listDownloadedFiles();
+    return files.where((file) => file.isEncrypted).toList(growable: false);
+  }
+
   Future<int> totalDownloadedBytes() async {
     final files = await listDownloadedFiles();
     return files.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+  }
+
+  Future<int> totalEncryptedDownloadedBytes() async {
+    final files = await listEncryptedDownloadedFiles();
+    return files.fold<int>(0, (sum, file) => sum + file.sizeBytes);
+  }
+
+  Future<DownloadStorageSummary> storageSummary() async {
+    final files = await listDownloadedFiles();
+    var totalBytes = 0;
+    var encryptedBytes = 0;
+    var encryptedFiles = 0;
+
+    for (final file in files) {
+      totalBytes += file.sizeBytes;
+      if (file.isEncrypted) {
+        encryptedFiles += 1;
+        encryptedBytes += file.sizeBytes;
+      }
+    }
+
+    return DownloadStorageSummary(
+      totalBytes: totalBytes,
+      encryptedBytes: encryptedBytes,
+      totalFiles: files.length,
+      encryptedFiles: encryptedFiles,
+    );
   }
 
   Future<void> deleteFile(String filePath) async {
@@ -73,5 +125,17 @@ class FileManagementService {
       await dir.delete(recursive: true);
     }
     await dir.create(recursive: true);
+  }
+
+  Future<void> deleteAllEncryptedDownloads() async {
+    final files = await listEncryptedDownloadedFiles();
+    for (final file in files) {
+      await deleteFile(file.path);
+    }
+  }
+
+  bool _isEncryptedFilePath(String filePath) {
+    final fileName = p.basename(filePath).toLowerCase();
+    return fileName.endsWith(encryptedExtension);
   }
 }
