@@ -19,22 +19,36 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   void initState() {
     super.initState();
     _controller = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl))
-      ..initialize().then((_) {
-        if (mounted) setState(() {});
-      }).catchError((error) {
-        if (!mounted) return;
-        final message = switch (error) {
-          PlatformException _ => 'Video engine is not ready on this device.',
-          _ => 'Unable to load this video.',
-        };
-        setState(() => _errorMessage = message);
-      });
+      ..initialize()
+          .then((_) {
+            if (mounted) setState(() {});
+          })
+          .catchError((error) {
+            if (!mounted) return;
+            final message = switch (error) {
+              PlatformException _ =>
+                'Video engine is not ready on this device.',
+              _ => 'Unable to load this video.',
+            };
+            setState(() => _errorMessage = message);
+          });
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _openFullscreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _FullscreenVideoPlayerScreen(controller: _controller),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -57,8 +71,16 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
                 VideoPlayer(_controller)
               else
                 const Center(child: CircularProgressIndicator()),
+              if (isReady) _PlayPauseButton(controller: _controller),
               if (isReady)
-                _PlayPauseButton(controller: _controller),
+                Positioned(
+                  bottom: 8,
+                  right: 8,
+                  child: IconButton.filledTonal(
+                    onPressed: _openFullscreen,
+                    icon: const Icon(Icons.fullscreen_rounded),
+                  ),
+                ),
               if (isReady)
                 Positioned(
                   left: 0,
@@ -73,6 +95,82 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
                   ),
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FullscreenVideoPlayerScreen extends StatefulWidget {
+  const _FullscreenVideoPlayerScreen({required this.controller});
+
+  final VideoPlayerController controller;
+
+  @override
+  State<_FullscreenVideoPlayerScreen> createState() =>
+      _FullscreenVideoPlayerScreenState();
+}
+
+class _FullscreenVideoPlayerScreenState
+    extends State<_FullscreenVideoPlayerScreen> {
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isReady = widget.controller.value.isInitialized;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Center(
+          child: AspectRatio(
+            aspectRatio: isReady ? widget.controller.value.aspectRatio : 16 / 9,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (isReady)
+                  VideoPlayer(widget.controller)
+                else
+                  const Center(child: CircularProgressIndicator()),
+                if (isReady) _PlayPauseButton(controller: widget.controller),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: IconButton.filledTonal(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.fullscreen_exit_rounded),
+                  ),
+                ),
+                if (isReady)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: VideoProgressIndicator(
+                      widget.controller,
+                      allowScrubbing: true,
+                      colors: const VideoProgressColors(
+                        playedColor: Colors.redAccent,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -118,10 +216,7 @@ class _VideoError extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-              ),
+              child: Text(message, textAlign: TextAlign.center),
             ),
           ),
         ),
