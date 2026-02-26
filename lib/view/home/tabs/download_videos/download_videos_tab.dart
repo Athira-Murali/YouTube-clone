@@ -189,10 +189,36 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
                           Text(
                             '${_formatBytes(_summary.totalBytes)} used across ${_summary.totalFiles} files',
                           ),
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(
+                            value: _totalStorageProgress(_summary.totalBytes),
+                            color: _totalUsageColor(
+                              context,
+                              _summary.totalBytes,
+                            ),
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             '${_formatBytes(_summary.encryptedBytes)} encrypted across ${_summary.encryptedFiles} files',
                           ),
+                          const SizedBox(height: 6),
+                          // LinearProgressIndicator(
+                          //   value: _encryptedStorageProgress(
+                          //     _summary.encryptedBytes,
+                          //     _summary.totalBytes,
+                          //   ),
+                          //   color: _encryptedUsageColor(context),
+                          //   backgroundColor: Theme.of(
+                          //     context,
+                          //   ).colorScheme.surfaceContainerHighest,
+                          //   minHeight: 8,
+                          //   borderRadius: BorderRadius.circular(999),
+                          // ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
@@ -270,5 +296,31 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
       unitIndex++;
     }
     return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unitIndex]}';
+  }
+
+  double _totalStorageProgress(int totalBytes) {
+    const referenceCap = 1024 * 1024 * 1024; // 1GB reference meter
+    if (totalBytes <= 0) return 0;
+    final progress = totalBytes / referenceCap;
+    return progress.clamp(0, 1).toDouble();
+  }
+
+  double _encryptedStorageProgress(int encryptedBytes, int totalBytes) {
+    if (encryptedBytes <= 0 || totalBytes <= 0) return 0;
+    final progress = encryptedBytes / totalBytes;
+    return progress.clamp(0, 1).toDouble();
+  }
+
+  Color _totalUsageColor(BuildContext context, int totalBytes) {
+    const referenceCap = 1024 * 1024 * 1024;
+    final ratio = totalBytes / referenceCap;
+    final scheme = Theme.of(context).colorScheme;
+    if (ratio >= 0.9) return scheme.error;
+    if (ratio >= 0.7) return Colors.orange;
+    return Colors.green;
+  }
+
+  Color _encryptedUsageColor(BuildContext context) {
+    return Theme.of(context).colorScheme.primary;
   }
 }
