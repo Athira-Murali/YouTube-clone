@@ -114,104 +114,104 @@ class _DownloadManagementTabState extends State<DownloadManagementTab>
               subtitle: Text('720p'),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Downloaded files',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _isFilesLoading || _files.isEmpty
-                      ? null
-                      : _deleteAllFiles,
-                  icon: const Icon(Icons.delete_sweep_rounded),
-                  label: const Text('Clear all'),
-                ),
-              ],
-            ),
-            if (_isFilesLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(),
-              )
-            else if (_files.isEmpty)
-              const ListTile(
-                leading: Icon(Icons.folder_off_rounded),
-                title: Text('No local files'),
-                subtitle: Text('Completed downloads will appear here'),
-              )
-            else
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final width = constraints.maxWidth;
-                  final crossAxisCount = width >= 900
-                      ? 4
-                      : width >= 650
-                      ? 3
-                      : 2;
-                  return GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _files.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: crossAxisCount,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                      childAspectRatio: 1.2,
-                    ),
-                    itemBuilder: (context, index) {
-                      final file = _files[index];
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    file.isEncrypted
-                                        ? Icons.lock_rounded
-                                        : Icons.movie_rounded,
-                                  ),
-                                  const Spacer(),
-                                  IconButton(
-                                    onPressed: () => _deleteFile(file.path),
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                    ),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                file.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              const Spacer(),
-                              Text(
-                                _formatBytes(file.sizeBytes),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                file.isEncrypted ? 'Encrypted' : 'Unencrypted',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+            // Row(
+            //   children: [
+            //     Expanded(
+            //       child: Text(
+            //         'Downloaded files',
+            //         style: Theme.of(context).textTheme.titleMedium,
+            //       ),
+            //     ),
+            //     TextButton.icon(
+            //       onPressed: _isFilesLoading || _files.isEmpty
+            //           ? null
+            //           : _deleteAllFiles,
+            //       icon: const Icon(Icons.delete_sweep_rounded),
+            //       label: const Text('Clear all'),
+            //     ),
+            //   ],
+            // ),
+            // if (_isFilesLoading)
+            //   const Padding(
+            //     padding: EdgeInsets.symmetric(vertical: 8),
+            //     child: LinearProgressIndicator(),
+            //   )
+            // else if (_files.isEmpty)
+            //   const ListTile(
+            //     leading: Icon(Icons.folder_off_rounded),
+            //     title: Text('No local files'),
+            //     subtitle: Text('Completed downloads will appear here'),
+            //   )
+            // else
+            //   LayoutBuilder(
+            //     builder: (context, constraints) {
+            //       final width = constraints.maxWidth;
+            //       final crossAxisCount = width >= 900
+            //           ? 4
+            //           : width >= 650
+            //           ? 3
+            //           : 2;
+            //       return GridView.builder(
+            //         shrinkWrap: true,
+            //         physics: const NeverScrollableScrollPhysics(),
+            //         itemCount: _files.length,
+            //         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            //           crossAxisCount: crossAxisCount,
+            //           mainAxisSpacing: 8,
+            //           crossAxisSpacing: 8,
+            //           childAspectRatio: 1.2,
+            //         ),
+            //         itemBuilder: (context, index) {
+            //           final file = _files[index];
+            //           return Card(
+            //             clipBehavior: Clip.antiAlias,
+            //             child: Padding(
+            //               padding: const EdgeInsets.all(10),
+            //               child: Column(
+            //                 crossAxisAlignment: CrossAxisAlignment.start,
+            //                 children: [
+            //                   Row(
+            //                     children: [
+            //                       Icon(
+            //                         file.isEncrypted
+            //                             ? Icons.lock_rounded
+            //                             : Icons.movie_rounded,
+            //                       ),
+            //                       const Spacer(),
+            //                       IconButton(
+            //                         onPressed: () => _deleteFile(file.path),
+            //                         icon: const Icon(
+            //                           Icons.delete_outline_rounded,
+            //                         ),
+            //                         visualDensity: VisualDensity.compact,
+            //                       ),
+            //                     ],
+            //                   ),
+            //                   const SizedBox(height: 8),
+            //                   Text(
+            //                     file.name,
+            //                     maxLines: 2,
+            //                     overflow: TextOverflow.ellipsis,
+            //                     style: Theme.of(context).textTheme.bodyMedium,
+            //                   ),
+            //                   const Spacer(),
+            //                   Text(
+            //                     _formatBytes(file.sizeBytes),
+            //                     style: Theme.of(context).textTheme.bodySmall,
+            //                   ),
+            //                   const SizedBox(height: 2),
+            //                   Text(
+            //                     file.isEncrypted ? 'Encrypted' : 'Unencrypted',
+            //                     style: Theme.of(context).textTheme.bodySmall,
+            //                   ),
+            //                 ],
+            //               ),
+            //             ),
+            //           );
+            //         },
+            //       );
+            //     },
+            //   ),
             const SizedBox(height: 12),
             Text(
               'Background downloads',

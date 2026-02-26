@@ -8,6 +8,7 @@ import '../../../../services/auth_service.dart';
 import '../../../../services/profile_preferences_service.dart';
 import '../../../../services/profile_settings_service.dart';
 import '../../../../theme/theme_controller.dart';
+import '../../../login/widgets/email_text.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_sign_out_button.dart';
 
@@ -161,6 +162,11 @@ class _ProfileTabState extends State<ProfileTab>
     setState(() => _isSigningOut = true);
     try {
       await AuthService.instance.signOut();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const EmailAuthPage()),
+        (route) => false,
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(

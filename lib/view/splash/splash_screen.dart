@@ -17,7 +17,6 @@ class SplashScreen extends StatelessWidget {
       create: (_) => _SplashController(onFinished: onFinished),
       child: Consumer<_SplashController>(
         builder: (context, controller, child) {
-          final textTheme = Theme.of(context).textTheme;
           return Scaffold(
             body: Container(
               decoration: BoxDecoration(

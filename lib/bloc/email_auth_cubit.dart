@@ -54,6 +54,10 @@ class EmailAuthState {
 class EmailAuthCubit extends Cubit<EmailAuthState> {
   EmailAuthCubit() : super(const EmailAuthState());
 
+  static final RegExp _emailRegex = RegExp(
+    r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,}$',
+  );
+
   void setEmail(String value) =>
       emit(state.copyWith(email: value, clearError: true));
 
@@ -92,7 +96,7 @@ class EmailAuthCubit extends Cubit<EmailAuthState> {
       emit(state.copyWith(errorMessage: 'Email is required'));
       return;
     }
-    if (!RegExp(r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,}$').hasMatch(email)) {
+    if (!_emailRegex.hasMatch(email)) {
       emit(state.copyWith(errorMessage: 'Enter a valid email'));
       return;
     }
@@ -153,16 +157,20 @@ class EmailAuthCubit extends Cubit<EmailAuthState> {
     }
   }
 
-  Future<void> sendPasswordReset() async {
-    final email = state.email.trim();
+  Future<void> sendPasswordReset() => sendPasswordResetForEmail(state.email);
+
+  Future<void> sendPasswordResetForEmail(String rawEmail) async {
+    final email = rawEmail.trim();
     if (email.isEmpty) {
       emit(state.copyWith(errorMessage: 'Enter your email first'));
       return;
     }
-    if (!RegExp(r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,}$').hasMatch(email)) {
+    if (!_emailRegex.hasMatch(email)) {
       emit(state.copyWith(errorMessage: 'Enter a valid email'));
       return;
     }
+
+    emit(state.copyWith(email: email, clearError: true));
 
     emit(
       state.copyWith(

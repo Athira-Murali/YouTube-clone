@@ -6,7 +6,7 @@ import 'services/background_download_service.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_controller.dart';
 import 'view/home/home_page.dart';
-import 'view/login/login.dart';
+import 'view/login/widgets/email_text.dart';
 import 'view/splash/splash_screen.dart';
 
 void main() async {
@@ -76,7 +76,7 @@ class _MyAppState extends State<MyApp> {
                     if (_destination == SplashDestination.unauthenticated)
                       const _FadeSlidePage(
                         key: ValueKey('login'),
-                        child: LoginChoicePage(),
+                        child: EmailAuthPage(),
                       ),
                   ],
                   onDidRemovePage: (page) {},

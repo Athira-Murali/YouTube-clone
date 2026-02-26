@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../bloc/bottom_nav_cubit.dart';
 import '../../bloc/download_status_cubit.dart';
-import '../../services/auth_service.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'app_tab.dart';
 import 'tabs/download_management/download_management_tab.dart';
@@ -114,7 +113,7 @@ class _HomeShellState extends State<_HomeShell> {
 
   String _titleForTab(AppTab tab) {
     return switch (tab) {
-      AppTab.home => 'Home',
+      AppTab.home => 'YouTube',
       AppTab.downloads => 'Download Management',
       AppTab.videos => 'Download Videos',
       AppTab.profile => 'Profile',

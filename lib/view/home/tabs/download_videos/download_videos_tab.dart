@@ -234,22 +234,7 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
                             borderRadius: BorderRadius.circular(999),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            '${_formatBytes(_summary.encryptedBytes)} encrypted across ${_summary.encryptedFiles} files',
-                          ),
-                          const SizedBox(height: 6),
-                          LinearProgressIndicator(
-                            value: _encryptedStorageProgress(
-                              _summary.encryptedBytes,
-                              _summary.totalBytes,
-                            ),
-                            color: _encryptedUsageColor(context),
-                            backgroundColor: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            minHeight: 8,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
+                         
                           const SizedBox(height: 12),
                           Row(
                             children: [
