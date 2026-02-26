@@ -5,8 +5,9 @@ import 'package:provider/provider.dart';
 import 'services/background_download_service.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_controller.dart';
-import 'view/auth_gate.dart';
-import 'view/home/app_tab.dart';
+import 'view/home/home_page.dart';
+import 'view/login/login.dart';
+import 'view/splash/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,7 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   late final ThemeController _themeController;
+  SplashDestination? _destination;
 
   @override
   void initState() {
@@ -52,19 +54,67 @@ class _MyAppState extends State<MyApp> {
                 themeMode: themeMode,
                 theme: AppThemes.light,
                 darkTheme: AppThemes.dark,
-                onGenerateRoute: (settings) {
-                  final initialTab = AppTabX.fromRouteName(settings.name);
-                  return MaterialPageRoute(
-                    settings: settings,
-                    builder: (_) => AuthGate(initialTab: initialTab),
-                  );
-                },
-                initialRoute: '/',
+                home: Navigator(
+                  pages: [
+                    if (_destination == null)
+                      _FadeSlidePage(
+                        key: const ValueKey('splash'),
+                        child: SplashScreen(
+                          onFinished: (destination) {
+                            if (!mounted) return;
+                            setState(() {
+                              _destination = destination;
+                            });
+                          },
+                        ),
+                      ),
+                    if (_destination == SplashDestination.authenticated)
+                      const _FadeSlidePage(
+                        key: ValueKey('home'),
+                        child: HomePage(),
+                      ),
+                    if (_destination == SplashDestination.unauthenticated)
+                      const _FadeSlidePage(
+                        key: ValueKey('login'),
+                        child: LoginChoicePage(),
+                      ),
+                  ],
+                  onDidRemovePage: (page) {},
+                ),
               );
             },
           );
         },
       ),
+    );
+  }
+}
+
+class _FadeSlidePage extends Page<void> {
+  const _FadeSlidePage({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) {
+    return PageRouteBuilder<void>(
+      settings: this,
+      transitionDuration: const Duration(milliseconds: 420),
+      reverseTransitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final fade = CurvedAnimation(parent: animation, curve: Curves.easeOut);
+        final slide = Tween<Offset>(
+          begin: const Offset(0.035, 0),
+          end: Offset.zero,
+        ).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+        );
+        return FadeTransition(
+          opacity: fade,
+          child: SlideTransition(position: slide, child: child),
+        );
+      },
     );
   }
 }

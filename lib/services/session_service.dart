@@ -29,6 +29,13 @@ class SessionService {
     await prefs.remove(_keySignedInAt);
   }
 
+  Future<bool> hasSavedLoginState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isLoggedIn = prefs.getBool(_keyIsLoggedIn) ?? false;
+    final sessionUid = prefs.getString(_keyUserId);
+    return isLoggedIn && (sessionUid?.isNotEmpty ?? false);
+  }
+
   Future<bool> isSessionValidFor(User? user) async {
     if (user == null) return false;
 
