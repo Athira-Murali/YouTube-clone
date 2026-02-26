@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:provider/provider.dart';
 
 import 'services/background_download_service.dart';
 import 'theme/app_themes.dart';
@@ -28,6 +29,7 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _themeController = ThemeController();
+    _themeController.loadSavedThemeMode();
   }
 
   @override
@@ -38,24 +40,28 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return AppThemeScope(
-      controller: _themeController,
-      child: ValueListenableBuilder<ThemeMode>(
-        valueListenable: _themeController,
-        builder: (context, themeMode, child) {
-          return MaterialApp(
-            debugShowCheckedModeBanner: false,
-            themeMode: themeMode,
-            theme: AppThemes.light,
-            darkTheme: AppThemes.dark,
-            onGenerateRoute: (settings) {
-              final initialTab = AppTabX.fromRouteName(settings.name);
-              return MaterialPageRoute(
-                settings: settings,
-                builder: (_) => AuthGate(initialTab: initialTab),
+    return ChangeNotifierProvider<ThemeController>.value(
+      value: _themeController,
+      child: Consumer<ThemeController>(
+        builder: (context, controller, child) {
+          return ValueListenableBuilder<ThemeMode>(
+            valueListenable: controller,
+            builder: (context, themeMode, child) {
+              return MaterialApp(
+                debugShowCheckedModeBanner: false,
+                themeMode: themeMode,
+                theme: AppThemes.light,
+                darkTheme: AppThemes.dark,
+                onGenerateRoute: (settings) {
+                  final initialTab = AppTabX.fromRouteName(settings.name);
+                  return MaterialPageRoute(
+                    settings: settings,
+                    builder: (_) => AuthGate(initialTab: initialTab),
+                  );
+                },
+                initialRoute: '/',
               );
             },
-            initialRoute: '/',
           );
         },
       ),

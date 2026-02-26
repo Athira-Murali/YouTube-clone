@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../theme/theme_controller.dart';
 
@@ -23,11 +24,9 @@ class ThemeToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppThemeScope.of(context);
-
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: controller,
-      builder: (context, mode, _) {
+    return Consumer<ThemeController>(
+      builder: (context, controller, _) {
+        final mode = controller.value;
         return PopupMenuButton<ThemeMode>(
           tooltip: 'Theme: ${_labelForMode(mode)}',
           initialValue: mode,

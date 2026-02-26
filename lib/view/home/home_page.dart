@@ -53,12 +53,7 @@ class _HomeShellState extends State<_HomeShell> {
           appBar: AppBar(
             title: Text(_titleForTab(selectedTab)),
             actions: [
-              const ThemeToggleButton(),
-              if (selectedTab == AppTab.profile)
-                IconButton(
-                  onPressed: () => AuthService.instance.signOut(),
-                  icon: const Icon(Icons.logout),
-                ),
+              if (selectedTab != AppTab.profile) const ThemeToggleButton(),
             ],
           ),
           body: PageStorage(

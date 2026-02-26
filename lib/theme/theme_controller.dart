@@ -1,24 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeController extends ValueNotifier<ThemeMode> {
   ThemeController() : super(ThemeMode.system);
+  static const _keyThemeMode = 'app_theme_mode';
 
-  void setThemeMode(ThemeMode mode) {
+  Future<void> loadSavedThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyThemeMode);
+    setThemeMode(_themeModeFromString(raw), persist: false);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode, {bool persist = true}) async {
     if (value == mode) return;
     value = mode;
+    if (!persist) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyThemeMode, mode.name);
   }
-}
 
-class AppThemeScope extends InheritedNotifier<ThemeController> {
-  const AppThemeScope({
-    super.key,
-    required ThemeController controller,
-    required super.child,
-  }) : super(notifier: controller);
-
-  static ThemeController of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AppThemeScope>();
-    assert(scope != null, 'AppThemeScope not found in widget tree.');
-    return scope!.notifier!;
+  ThemeMode _themeModeFromString(String? raw) {
+    return switch (raw) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
   }
 }
