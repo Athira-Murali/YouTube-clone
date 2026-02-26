@@ -2,13 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../../../services/auth_service.dart';
 import '../../../../services/profile_preferences_service.dart';
 import '../../../../services/profile_settings_service.dart';
+import '../../../../theme/theme_controller.dart';
 import 'widgets/profile_header_card.dart';
 import 'widgets/profile_sign_out_button.dart';
-import 'widgets/profile_theme_section.dart';
 
 class ProfileTab extends StatefulWidget {
   const ProfileTab({super.key});
@@ -90,6 +91,32 @@ class _ProfileTabState extends State<ProfileTab>
       );
       return null;
     }
+  }
+
+  Future<ImageSource?> _showImageSourceBottomSheet(
+    BuildContext context,
+  ) async {
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from gallery'),
+                onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_outlined),
+                title: const Text('Take photo'),
+                onTap: () => Navigator.of(context).pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   String? _validateName(String? value) {
@@ -254,167 +281,146 @@ class _ProfileTabState extends State<ProfileTab>
     final formKey = GlobalKey<FormState>();
     String draftImagePath = _profileImagePath;
 
-    final result = await showDialog<_ProfileEditResult>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final hasImage = draftImagePath.isNotEmpty;
-            return AlertDialog(
-              title: const Text('Edit profile'),
-              content: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 40,
-                            backgroundImage: hasImage
-                                ? FileImage(File(draftImagePath))
-                                : null,
-                            child: hasImage
-                                ? null
-                                : Text(
-                                    nameController.text.trim().isNotEmpty
-                                        ? nameController.text
-                                              .trim()[0]
-                                              .toUpperCase()
-                                        : 'U',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineSmall,
-                                  ),
+    final result = await Navigator.of(context).push<_ProfileEditResult>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (pageContext) {
+          return StatefulBuilder(
+            builder: (context, setPageState) {
+              final hasImage = draftImagePath.isNotEmpty;
+              return Scaffold(
+                appBar: AppBar(
+                  title: const Text('Edit profile'),
+                  leading: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () {
+                        if (formKey.currentState?.validate() != true) return;
+                        Navigator.of(context).pop(
+                          _ProfileEditResult(
+                            displayName: nameController.text.trim(),
+                            about: aboutController.text.trim(),
+                            imagePath: draftImagePath.trim(),
                           ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Material(
-                              color: Theme.of(context).colorScheme.primary,
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () async {
-                                  final pickedPath = await _pickImage(
-                                    ImageSource.gallery,
-                                  );
-                                  if (pickedPath == null ||
-                                      pickedPath.trim().isEmpty) {
-                                    return;
-                                  }
-                                  setDialogState(() {
-                                    draftImagePath = pickedPath;
-                                  });
-                                },
-                                child: const Padding(
-                                  padding: EdgeInsets.all(8),
-                                  child: Icon(
-                                    Icons.photo_camera_rounded,
-                                    color: Colors.white,
-                                    size: 18,
+                        );
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ],
+                ),
+                body: SafeArea(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Form(
+                      key: formKey,
+                      child: Column(
+                        children: [
+                          Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 48,
+                                backgroundImage: hasImage
+                                    ? FileImage(File(draftImagePath))
+                                    : null,
+                                child: hasImage
+                                    ? null
+                                    : Text(
+                                        nameController.text.trim().isNotEmpty
+                                            ? nameController.text
+                                                  .trim()[0]
+                                                  .toUpperCase()
+                                            : 'U',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.headlineMedium,
+                                      ),
+                              ),
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Material(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: () async {
+                                      final source =
+                                          await _showImageSourceBottomSheet(
+                                            context,
+                                          );
+                                      if (source == null) return;
+                                      final pickedPath = await _pickImage(
+                                        source,
+                                      );
+                                      if (pickedPath == null ||
+                                          pickedPath.trim().isEmpty) {
+                                        return;
+                                      }
+                                      setPageState(() {
+                                        draftImagePath = pickedPath;
+                                      });
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(8),
+                                      child: Icon(
+                                        Icons.photo_camera_rounded,
+                                        color: Colors.white,
+                                        size: 18,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              if (hasImage)
+                                TextButton.icon(
+                                  onPressed: () {
+                                    setPageState(() {
+                                      draftImagePath = '';
+                                    });
+                                  },
+                                  icon: const Icon(Icons.delete_outline_rounded),
+                                  label: const Text('Remove'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: nameController,
+                            textInputAction: TextInputAction.next,
+                            maxLength: 30,
+                            decoration: const InputDecoration(
+                              labelText: 'Display name',
                             ),
+                            validator: _validateName,
+                            onChanged: (_) => setPageState(() {}),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: aboutController,
+                            maxLength: 120,
+                            maxLines: 3,
+                            decoration: const InputDecoration(labelText: 'About'),
+                            validator: _validateAbout,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final pickedPath = await _pickImage(
-                                ImageSource.camera,
-                              );
-                              if (pickedPath == null ||
-                                  pickedPath.trim().isEmpty) {
-                                return;
-                              }
-                              setDialogState(() {
-                                draftImagePath = pickedPath;
-                              });
-                            },
-                            icon: const Icon(Icons.camera_alt_outlined),
-                            label: const Text('Camera'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () async {
-                              final pickedPath = await _pickImage(
-                                ImageSource.gallery,
-                              );
-                              if (pickedPath == null ||
-                                  pickedPath.trim().isEmpty) {
-                                return;
-                              }
-                              setDialogState(() {
-                                draftImagePath = pickedPath;
-                              });
-                            },
-                            icon: const Icon(Icons.photo_library_outlined),
-                            label: const Text('Gallery'),
-                          ),
-                          if (hasImage)
-                            TextButton.icon(
-                              onPressed: () {
-                                setDialogState(() {
-                                  draftImagePath = '';
-                                });
-                              },
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              label: const Text('Remove'),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: nameController,
-                        textInputAction: TextInputAction.next,
-                        maxLength: 30,
-                        decoration: const InputDecoration(
-                          labelText: 'Display name',
-                        ),
-                        validator: _validateName,
-                        onChanged: (_) => setDialogState(() {}),
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: aboutController,
-                        maxLength: 120,
-                        maxLines: 3,
-                        decoration: const InputDecoration(labelText: 'About'),
-                        validator: _validateAbout,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    if (formKey.currentState?.validate() != true) return;
-                    Navigator.of(dialogContext).pop(
-                      _ProfileEditResult(
-                        displayName: nameController.text.trim(),
-                        about: aboutController.text.trim(),
-                        imagePath: draftImagePath.trim(),
-                      ),
-                    );
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+              );
+            },
+          );
+        },
+      ),
     );
 
     if (result == null) return;
@@ -493,8 +499,6 @@ class _ProfileTabState extends State<ProfileTab>
         ),
 
         const SizedBox(height: 8),
-        const ProfileThemeSection(),
-        const SizedBox(height: 8),
         Card(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -509,6 +513,23 @@ class _ProfileTabState extends State<ProfileTab>
                   ),
                 ),
                 const SizedBox(height: 4),
+                Consumer<ThemeController>(
+                  builder: (context, controller, _) {
+                    final isDarkMode = controller.value == ThemeMode.dark;
+                    return SwitchListTile(
+                      title: const Text('Dark mode'),
+                      subtitle: const Text(
+                        'Switch between light and dark appearance',
+                      ),
+                      value: isDarkMode,
+                      onChanged: (value) {
+                        controller.setThemeMode(
+                          value ? ThemeMode.dark : ThemeMode.light,
+                        );
+                      },
+                    );
+                  },
+                ),
                 SwitchListTile(
                   title: const Text('Notifications'),
                   subtitle: const Text('Receive alerts about account activity'),
