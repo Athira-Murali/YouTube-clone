@@ -2,8 +2,6 @@ name: machine_test
 description: "A new Flutter project."
 
 publish_to: 'none' 
-
-
 version: 1.0.0+1
 
 environment:
@@ -31,27 +29,19 @@ dependencies:
   provider: ^6.1.5
   image_picker: ^1.1.2
 
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.3
 
-
-
-
-flutter:
-
-  
+flutter: 
   uses-material-design: true
 
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
-
-
-
-  # example:
+  assets:
+    - assets/icons/
+    - assets/images/
+ 
   # fonts:
   #   - family: Schyler
   #     fonts:
@@ -63,4 +53,9 @@ flutter:
   #       - asset: fonts/TrajanPro.ttf
   #       - asset: fonts/TrajanPro_Bold.ttf
   #         weight: 700
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icons/icons.png
 

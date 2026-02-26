@@ -1,6 +1,6 @@
 {
-    "name": "machine_test",
-    "short_name": "machine_test",
+    "name": "YouTube-clone",
+    "short_name": "YouTube-clone",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
