@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class VideoEncryptionService {
+  VideoEncryptionService._();
+
+  static final VideoEncryptionService instance = VideoEncryptionService._();
+
+  static const String _keyStorageName = 'video_encryption_key_b64';
+  static const String _magic = 'VIDENC1';
+
+  final AesGcm _algorithm = AesGcm.with256bits();
+  final Random _random = Random.secure();
+  SecretKey? _cachedKey;
+
+  Future<void> encryptFileInPlace(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) return;
+    if (await isEncrypted(filePath)) return;
+
+    final plainBytes = await file.readAsBytes();
+    if (plainBytes.isEmpty) return;
+
+    final nonce = _randomBytes(12);
+    final key = await _loadOrCreateKey();
+    final secretBox = await _algorithm.encrypt(
+      plainBytes,
+      secretKey: key,
+      nonce: nonce,
+    );
+
+    final encryptedPayload = _buildPayload(
+      nonce: secretBox.nonce,
+      cipherText: secretBox.cipherText,
+      macBytes: secretBox.mac.bytes,
+    );
+    await file.writeAsBytes(encryptedPayload, flush: true);
+  }
+
+  Future<bool> isEncrypted(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) return false;
+
+    final raf = await file.open(mode: FileMode.read);
+    try {
+      if (await raf.length() < _magic.length) return false;
+      final header = await raf.read(_magic.length);
+      return ascii.decode(header, allowInvalid: true) == _magic;
+    } finally {
+      await raf.close();
+    }
+  }
+
+  Future<Uint8List> decryptFileBytes(String filePath) async {
+    final file = File(filePath);
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) return Uint8List(0);
+
+    if (!_hasMagicPrefix(bytes)) {
+      return Uint8List.fromList(bytes);
+    }
+
+    var index = _magic.length;
+    final nonceLength = bytes[index];
+    index += 1;
+    final macLength = bytes[index];
+    index += 1;
+
+    final nonce = bytes.sublist(index, index + nonceLength);
+    index += nonceLength;
+    final macBytes = bytes.sublist(index, index + macLength);
+    index += macLength;
+    final cipherText = bytes.sublist(index);
+
+    final key = await _loadOrCreateKey();
+    final secretBox = SecretBox(cipherText, nonce: nonce, mac: Mac(macBytes));
+    final plain = await _algorithm.decrypt(secretBox, secretKey: key);
+    return Uint8List.fromList(plain);
+  }
+
+  Future<SecretKey> _loadOrCreateKey() async {
+    if (_cachedKey != null) return _cachedKey!;
+
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString(_keyStorageName);
+    if (existing != null && existing.isNotEmpty) {
+      final keyBytes = base64Decode(existing);
+      _cachedKey = SecretKey(keyBytes);
+      return _cachedKey!;
+    }
+
+    final keyBytes = _randomBytes(32);
+    await prefs.setString(_keyStorageName, base64Encode(keyBytes));
+    _cachedKey = SecretKey(keyBytes);
+    return _cachedKey!;
+  }
+
+  Uint8List _randomBytes(int length) {
+    final bytes = Uint8List(length);
+    for (var i = 0; i < length; i++) {
+      bytes[i] = _random.nextInt(256);
+    }
+    return bytes;
+  }
+
+  Uint8List _buildPayload({
+    required List<int> nonce,
+    required List<int> cipherText,
+    required List<int> macBytes,
+  }) {
+    return Uint8List.fromList([
+      ...ascii.encode(_magic),
+      nonce.length,
+      macBytes.length,
+      ...nonce,
+      ...macBytes,
+      ...cipherText,
+    ]);
+  }
+
+  bool _hasMagicPrefix(List<int> bytes) {
+    if (bytes.length < _magic.length + 2) return false;
+    for (var i = 0; i < _magic.length; i++) {
+      if (bytes[i] != _magic.codeUnitAt(i)) return false;
+    }
+    return true;
+  }
+}

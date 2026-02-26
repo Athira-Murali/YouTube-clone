@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:background_downloader/background_downloader.dart';
 
+import 'video_encryption_service.dart';
+
 class DownloadEntry {
   const DownloadEntry({
     required this.taskId,
@@ -34,11 +36,14 @@ class BackgroundDownloadService {
       BackgroundDownloadService._();
 
   final FileDownloader _downloader = FileDownloader();
+  final VideoEncryptionService _encryptionService =
+      VideoEncryptionService.instance;
   final StreamController<List<DownloadEntry>> _entriesController =
       StreamController<List<DownloadEntry>>.broadcast();
 
   bool _initialized = false;
   List<DownloadEntry> _entries = const [];
+  final Set<String> _encryptingTaskIds = <String>{};
 
   Stream<List<DownloadEntry>> get downloadsStream => _entriesController.stream;
   List<DownloadEntry> get currentDownloads => List.unmodifiable(_entries);
@@ -46,7 +51,12 @@ class BackgroundDownloadService {
   Future<void> initialize() async {
     if (_initialized) return;
 
-    _downloader.updates.listen((_) => _refreshEntries());
+    _downloader.updates.listen((update) async {
+      if (update is TaskStatusUpdate && update.status == TaskStatus.complete) {
+        await _encryptCompletedDownload(update.task.taskId);
+      }
+      await _refreshEntries();
+    });
     await _downloader.start(
       doTrackTasks: true,
       markDownloadedComplete: true,
@@ -131,6 +141,11 @@ class BackgroundDownloadService {
               a.task.creationTime.millisecondsSinceEpoch,
         );
 
+    for (final record in downloadRecords) {
+      if (record.status != TaskStatus.complete) continue;
+      unawaited(_encryptCompletedDownload(record.taskId));
+    }
+
     _entries = downloadRecords
         .map(
           (record) => DownloadEntry(
@@ -158,6 +173,26 @@ class BackgroundDownloadService {
       if (entry.url == url) return entry;
     }
     return null;
+  }
+
+  Future<void> _encryptCompletedDownload(String taskId) async {
+    if (_encryptingTaskIds.contains(taskId)) return;
+    _encryptingTaskIds.add(taskId);
+    try {
+      final record = await _downloader.database.recordForId(taskId);
+      if (record == null || record.status != TaskStatus.complete) {
+        return;
+      }
+
+      final filePath = await record.task.filePath();
+      if (!await File(filePath).exists()) return;
+      if (await _encryptionService.isEncrypted(filePath)) return;
+      await _encryptionService.encryptFileInPlace(filePath);
+    } catch (_) {
+      // Keep the download marked complete even if encryption fails.
+    } finally {
+      _encryptingTaskIds.remove(taskId);
+    }
   }
 
   String _safeFileName(String input) {

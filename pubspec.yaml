@@ -25,6 +25,7 @@ dependencies:
   flutter_local_notifications: ^20.1.0
   path: ^1.9.1
   path_provider: ^2.1.5
+  cryptography: ^2.7.0
 
 
 dev_dependencies:
