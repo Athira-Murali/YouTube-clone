@@ -7,11 +7,13 @@ class DownloadVideoItemCard extends StatelessWidget {
     super.key,
     required this.file,
     required this.onDelete,
+    this.onOpenExternal,
     this.onTap,
   });
 
   final ManagedFile file;
   final VoidCallback onDelete;
+  final VoidCallback? onOpenExternal;
   final VoidCallback? onTap;
 
   @override
@@ -31,6 +33,11 @@ class DownloadVideoItemCard extends StatelessWidget {
                     file.isEncrypted ? Icons.lock_rounded : Icons.movie_rounded,
                   ),
                   const Spacer(),
+                  IconButton(
+                    onPressed: onOpenExternal,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    visualDensity: VisualDensity.compact,
+                  ),
                   IconButton(
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline_rounded),

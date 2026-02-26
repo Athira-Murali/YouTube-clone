@@ -41,7 +41,8 @@ class FileManagementService {
   static final FileManagementService instance = FileManagementService._();
 
   static const String _downloadsFolder = 'downloads';
-  static const String encryptedExtension = VideoEncryptionService.encryptedExtension;
+  static const String encryptedExtension =
+      VideoEncryptionService.encryptedExtension;
 
   Future<Directory> downloadsDirectory() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -56,10 +57,16 @@ class FileManagementService {
     final dir = await downloadsDirectory();
     final entities = await dir.list().toList();
     final files = <ManagedFile>[];
+    final downloadsRootPath = await _canonicalPath(dir.path);
 
     for (final entity in entities) {
       if (entity is! File) continue;
+      final entityPath = await _canonicalPath(entity.path);
+      if (!_isWithinOrSame(downloadsRootPath, entityPath)) {
+        continue;
+      }
       final stat = await entity.stat();
+      if (stat.type != FileSystemEntityType.file) continue;
       files.add(
         ManagedFile(
           name: p.basename(entity.path),
@@ -113,6 +120,14 @@ class FileManagementService {
   }
 
   Future<void> deleteFile(String filePath) async {
+    final downloadsRootPath = await _canonicalDownloadsPath();
+    final targetPath = await _canonicalPath(filePath);
+    if (!_isWithinOrSame(downloadsRootPath, targetPath)) {
+      throw const FileSystemException(
+        'Refusing to delete file outside downloads directory',
+      );
+    }
+
     final file = File(filePath);
     if (await file.exists()) {
       await file.delete();
@@ -137,5 +152,34 @@ class FileManagementService {
   bool _isEncryptedFilePath(String filePath) {
     final fileName = p.basename(filePath).toLowerCase();
     return fileName.endsWith(encryptedExtension);
+  }
+
+  Future<String> _canonicalDownloadsPath() async {
+    final dir = await downloadsDirectory();
+    return _canonicalPath(dir.path);
+  }
+
+  Future<String> _canonicalPath(String path) async {
+    final entity = FileSystemEntity.typeSync(path);
+    if (entity == FileSystemEntityType.notFound) {
+      return p.normalize(p.absolute(path));
+    }
+    try {
+      return switch (entity) {
+        FileSystemEntityType.file => await File(path).resolveSymbolicLinks(),
+        FileSystemEntityType.directory => await Directory(
+          path,
+        ).resolveSymbolicLinks(),
+        FileSystemEntityType.link => await Link(path).resolveSymbolicLinks(),
+        _ => p.normalize(p.absolute(path)),
+      };
+    } catch (_) {
+      return p.normalize(p.absolute(path));
+    }
+  }
+
+  bool _isWithinOrSame(String basePath, String targetPath) {
+    if (basePath == targetPath) return true;
+    return p.isWithin(basePath, targetPath);
   }
 }

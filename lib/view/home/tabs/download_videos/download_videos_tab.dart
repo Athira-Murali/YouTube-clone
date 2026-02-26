@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../services/file_management_service.dart';
+import '../../../../services/system_file_manager_service.dart';
 import '../../../../services/video_encryption_service.dart';
 import 'widgets/download_video_item_card.dart';
 import 'widgets/local_download_video_player_screen.dart';
@@ -17,6 +18,8 @@ class DownloadVideosTab extends StatefulWidget {
 class _DownloadVideosTabState extends State<DownloadVideosTab>
     with AutomaticKeepAliveClientMixin<DownloadVideosTab> {
   final FileManagementService _fileService = FileManagementService.instance;
+  final SystemFileManagerService _systemFileManagerService =
+      SystemFileManagerService.instance;
   final VideoEncryptionService _encryptionService =
       VideoEncryptionService.instance;
   bool _isLoading = true;
@@ -101,6 +104,34 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
       if (source != null) {
         await _encryptionService.cleanupPlayableSource(source);
       }
+    }
+  }
+
+  Future<void> _openFileExternally(String filePath) async {
+    try {
+      await _systemFileManagerService.openFile(filePath);
+    } catch (e) {
+      if (!mounted) return;
+      final message = e is FileManagerOpenException
+          ? e.message
+          : 'Unable to open file';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _openDownloadsFolder() async {
+    try {
+      await _systemFileManagerService.openDownloadsDirectory();
+    } catch (e) {
+      if (!mounted) return;
+      final message = e is FileManagerOpenException
+          ? e.message
+          : 'Unable to open downloads folder';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -207,18 +238,18 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
                             '${_formatBytes(_summary.encryptedBytes)} encrypted across ${_summary.encryptedFiles} files',
                           ),
                           const SizedBox(height: 6),
-                          // LinearProgressIndicator(
-                          //   value: _encryptedStorageProgress(
-                          //     _summary.encryptedBytes,
-                          //     _summary.totalBytes,
-                          //   ),
-                          //   color: _encryptedUsageColor(context),
-                          //   backgroundColor: Theme.of(
-                          //     context,
-                          //   ).colorScheme.surfaceContainerHighest,
-                          //   minHeight: 8,
-                          //   borderRadius: BorderRadius.circular(999),
-                          // ),
+                          LinearProgressIndicator(
+                            value: _encryptedStorageProgress(
+                              _summary.encryptedBytes,
+                              _summary.totalBytes,
+                            ),
+                            color: _encryptedUsageColor(context),
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                            minHeight: 8,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
                           const SizedBox(height: 12),
                           Row(
                             children: [
@@ -242,6 +273,15 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
                                 ),
                               ),
                             ],
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _openDownloadsFolder,
+                              icon: const Icon(Icons.folder_open_rounded),
+                              label: const Text('Open downloads folder'),
+                            ),
                           ),
                         ],
                       ),
@@ -273,6 +313,7 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
                       final file = _files[index];
                       return DownloadVideoItemCard(
                         file: file,
+                        onOpenExternal: () => _openFileExternally(file.path),
                         onDelete: () => _deleteFile(file.path),
                         onTap: () => _playVideo(file),
                       );
