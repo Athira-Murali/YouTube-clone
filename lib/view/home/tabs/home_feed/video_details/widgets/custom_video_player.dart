@@ -231,6 +231,13 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     _startAutoHideIfPlaying();
   }
 
+  double _safeAspectRatio() {
+    if (!_controller.value.isInitialized) return 16 / 9;
+    final ratio = _controller.value.aspectRatio;
+    if (!ratio.isFinite || ratio <= 0) return 16 / 9;
+    return ratio;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_errorMessage != null) {
@@ -244,7 +251,7 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
       child: ColoredBox(
         color: Colors.black,
         child: AspectRatio(
-          aspectRatio: isReady ? _controller.value.aspectRatio : 16 / 9,
+          aspectRatio: _safeAspectRatio(),
           child: LayoutBuilder(
             builder: (context, constraints) {
               return GestureDetector(
@@ -285,10 +292,12 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
                   alignment: Alignment.center,
                   children: [
                     if (isReady)
-                      ClipRect(
-                        child: Transform.scale(
-                          scale: _zoomScale,
-                          child: VideoPlayer(_controller),
+                      Positioned.fill(
+                        child: ClipRect(
+                          child: Transform.scale(
+                            scale: _zoomScale,
+                            child: VideoPlayer(_controller),
+                          ),
                         ),
                       )
                     else
@@ -556,6 +565,13 @@ class _FullscreenVideoPlayerScreenState
     _showLevelFeedback();
   }
 
+  double _safeAspectRatio() {
+    if (!widget.controller.value.isInitialized) return 16 / 9;
+    final ratio = widget.controller.value.aspectRatio;
+    if (!ratio.isFinite || ratio <= 0) return 16 / 9;
+    return ratio;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isReady = widget.controller.value.isInitialized;
@@ -601,17 +617,17 @@ class _FullscreenVideoPlayerScreenState
             child: SafeArea(
               child: Center(
                 child: AspectRatio(
-                  aspectRatio: isReady
-                      ? widget.controller.value.aspectRatio
-                      : 16 / 9,
+                  aspectRatio: _safeAspectRatio(),
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
                       if (isReady)
-                        ClipRect(
-                          child: Transform.scale(
-                            scale: _zoomScale,
-                            child: VideoPlayer(widget.controller),
+                        Positioned.fill(
+                          child: ClipRect(
+                            child: Transform.scale(
+                              scale: _zoomScale,
+                              child: VideoPlayer(widget.controller),
+                            ),
                           ),
                         )
                       else

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 
+import 'services/background_download_service.dart';
 import 'theme/app_themes.dart';
 import 'theme/theme_controller.dart';
 import 'view/auth_gate.dart';
@@ -9,6 +10,7 @@ import 'view/home/app_tab.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  await BackgroundDownloadService.instance.initialize();
   runApp(const MyApp());
 }
 

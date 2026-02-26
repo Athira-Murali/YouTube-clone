@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../bloc/video_download_cubit.dart';
+import '../../../../../bloc/download_status_cubit.dart';
 import '../../shared/video_item.dart';
 import 'widgets/custom_video_player.dart';
 import 'widgets/expandable_text.dart';
@@ -14,32 +15,26 @@ class VideoDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => VideoDownloadCubit(),
-      child: Scaffold(
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(6),
-            children: [
-              CustomVideoPlayer(videoUrl: video.videoUrl),
-              const SizedBox(height: 16),
-              _VideoActionsSection(video: video),
-              const SizedBox(height: 16),
-              Text(video.title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 6),
-              Text(
-                '${video.channelName}  ${video.viewsLabel}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Description',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              ExpandableText(text: video.description),
-            ],
-          ),
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(6),
+          children: [
+            CustomVideoPlayer(videoUrl: video.videoUrl),
+            const SizedBox(height: 16),
+            _VideoActionsSection(video: video),
+            const SizedBox(height: 16),
+            Text(video.title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text(
+              '${video.channelName}  ${video.viewsLabel}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            Text('Description', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            ExpandableText(text: video.description),
+          ],
         ),
       ),
     );
@@ -123,11 +118,17 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<VideoDownloadCubit, VideoDownloadState>(
+    return BlocBuilder<DownloadStatusCubit, DownloadStatusState>(
       builder: (context, state) {
-        final cubit = context.read<VideoDownloadCubit>();
-        final isDownloading = state.status == VideoDownloadStatus.downloading;
-        final isDownloaded = state.status == VideoDownloadStatus.downloaded;
+        final cubit = context.read<DownloadStatusCubit>();
+        final entry = cubit.entryForUrl(widget.video.videoUrl);
+
+        final isDownloading = entry?.isActive ?? false;
+        final isDownloaded = entry?.status == TaskStatus.complete;
+        final isFailure =
+            entry?.status == TaskStatus.failed ||
+            entry?.status == TaskStatus.notFound;
+        final progress = entry?.progress ?? 0.0;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -191,23 +192,37 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
                   onTap: isDownloading
                       ? null
                       : isDownloaded
-                      ? cubit.reset
-                      : cubit.startDownload,
-                  progress: isDownloading ? state.progress : null,
+                      ? () => cubit.removeDownload(entry!.taskId)
+                      : () async {
+                          await cubit.startDownload(
+                            url: widget.video.videoUrl,
+                            title: widget.video.title,
+                          );
+                          if (!context.mounted) return;
+                          final error = context
+                              .read<DownloadStatusCubit>()
+                              .state
+                              .errorMessage;
+                          if (error != null) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(error)));
+                          }
+                        },
+                  progress: isDownloading ? progress : null,
                 ),
               ],
             ),
             const SizedBox(height: 12),
-            if (state.status == VideoDownloadStatus.downloading) ...[
-              LinearProgressIndicator(value: state.progress),
+            if (isDownloading) ...[
+              LinearProgressIndicator(value: progress),
               const SizedBox(height: 8),
-              Text('Downloading ${(state.progress * 100).toInt()}%'),
+              Text('Downloading ${(progress * 100).toInt()}%'),
             ],
-            if (state.status == VideoDownloadStatus.failure &&
-                state.errorMessage != null) ...[
+            if (isFailure) ...[
               const SizedBox(height: 8),
               Text(
-                state.errorMessage!,
+                'Download failed. Please try again.',
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],

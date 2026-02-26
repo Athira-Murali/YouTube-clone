@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../bloc/bottom_nav_cubit.dart';
+import '../../bloc/download_status_cubit.dart';
 import '../../services/auth_service.dart';
 import '../widgets/theme_toggle_button.dart';
 import 'app_tab.dart';
@@ -18,8 +19,11 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (_) => BottomNavCubit(initialTab: initialTab),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => BottomNavCubit(initialTab: initialTab)),
+        BlocProvider(create: (_) => DownloadStatusCubit()..initialize()),
+      ],
       child: const _HomeShell(),
     );
   }
