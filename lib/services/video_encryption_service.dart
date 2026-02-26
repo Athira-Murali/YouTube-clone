@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class VideoEncryptionService {
@@ -23,6 +25,34 @@ class VideoEncryptionService {
   final AesGcm _algorithm = AesGcm.with256bits();
   final Random _random = Random.secure();
   SecretKey? _cachedKey;
+
+  Future<PlayableVideoSource> preparePlayableSource(String filePath) async {
+    final inputFile = File(filePath);
+    if (!await inputFile.exists()) {
+      throw const FileSystemException('Video file not found');
+    }
+
+    final encrypted = await isEncrypted(filePath);
+    if (!encrypted) {
+      return PlayableVideoSource(file: inputFile, isTemporary: false);
+    }
+
+    final bytes = await decryptFileBytes(filePath);
+    final tempDir = await getTemporaryDirectory();
+    final tempName =
+        'play_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 32)}.mp4';
+    final tempFile = File(p.join(tempDir.path, tempName));
+    await tempFile.writeAsBytes(bytes, flush: true);
+    return PlayableVideoSource(file: tempFile, isTemporary: true);
+  }
+
+  Future<void> cleanupPlayableSource(PlayableVideoSource source) async {
+    if (!source.isTemporary) return;
+    final file = source.file;
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
 
   Future<void> encryptFileInPlace(String filePath) async {
     final file = File(filePath);
@@ -155,4 +185,11 @@ class VideoEncryptionService {
     }
     return true;
   }
+}
+
+class PlayableVideoSource {
+  const PlayableVideoSource({required this.file, required this.isTemporary});
+
+  final File file;
+  final bool isTemporary;
 }
