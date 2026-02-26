@@ -17,31 +17,29 @@ class VideoDetailsScreen extends StatelessWidget {
     return BlocProvider(
       create: (_) => VideoDownloadCubit(),
       child: Scaffold(
-        appBar: AppBar(title: const Text('Video Details')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            CustomVideoPlayer(videoUrl: video.videoUrl),
-            const SizedBox(height: 16),
-            _VideoActionsSection(video: video),
-            const SizedBox(height: 16),
-            Text(
-              video.title,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${video.channelName}  ${video.viewsLabel}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Description',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            ExpandableText(text: video.description),
-          ],
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(6),
+            children: [
+              CustomVideoPlayer(videoUrl: video.videoUrl),
+              const SizedBox(height: 16),
+              _VideoActionsSection(video: video),
+              const SizedBox(height: 16),
+              Text(video.title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                '${video.channelName}  ${video.viewsLabel}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Description',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ExpandableText(text: video.description),
+            ],
+          ),
         ),
       ),
     );
@@ -216,4 +214,3 @@ class _ActionButton extends StatelessWidget {
     );
   }
 }
-

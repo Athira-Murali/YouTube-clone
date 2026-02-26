@@ -18,6 +18,10 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
 
   bool _showControls = true;
   Timer? _hideTimer;
+  bool _seekBackwardOnDoubleTap = false;
+  bool _showSeekIndicator = false;
+  bool _lastSeekWasBackward = false;
+  Timer? _seekIndicatorTimer;
 
   @override
   void initState() {
@@ -42,7 +46,6 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   }
 
   void _onControllerChanged() {
-  
     if (!mounted) return;
     setState(() {});
   }
@@ -50,6 +53,7 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _seekIndicatorTimer?.cancel();
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
@@ -68,7 +72,6 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     _hideTimer?.cancel();
     if (!_controller.value.isInitialized) return;
 
-    
     if (!_controller.value.isPlaying) {
       setState(() => _showControls = true);
       return;
@@ -95,6 +98,44 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     }
   }
 
+  Future<void> _seekBy(Duration offset) async {
+    if (!_controller.value.isInitialized) return;
+
+    final position = _controller.value.position;
+    final duration = _controller.value.duration;
+    final nextMs = (position.inMilliseconds + offset.inMilliseconds).clamp(
+      0,
+      duration.inMilliseconds,
+    );
+    await _controller.seekTo(Duration(milliseconds: nextMs));
+    _startAutoHideIfPlaying();
+  }
+
+  void _handleDoubleTapDown(TapDownDetails details, double width) {
+    _seekBackwardOnDoubleTap = details.localPosition.dx < (width / 2);
+  }
+
+  Future<void> _handleDoubleTapSeek() async {
+    _showSeekFeedback(_seekBackwardOnDoubleTap);
+    await _seekBy(
+      _seekBackwardOnDoubleTap
+          ? const Duration(seconds: -10)
+          : const Duration(seconds: 10),
+    );
+  }
+
+  void _showSeekFeedback(bool isBackward) {
+    _seekIndicatorTimer?.cancel();
+    setState(() {
+      _lastSeekWasBackward = isBackward;
+      _showSeekIndicator = true;
+    });
+    _seekIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      setState(() => _showSeekIndicator = false);
+    });
+  }
+
   Future<void> _openFullscreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -116,56 +157,72 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     final isReady = _controller.value.isInitialized;
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(8),
       child: ColoredBox(
         color: Colors.black,
         child: AspectRatio(
           aspectRatio: isReady ? _controller.value.aspectRatio : 16 / 9,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              if (!isReady) return;
-              _toggleControls();
-            },
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (isReady)
-                  VideoPlayer(_controller)
-                else
-                  const Center(child: CircularProgressIndicator()),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (!isReady) return;
+                  _toggleControls();
+                },
+                onDoubleTapDown: (details) {
+                  if (!isReady) return;
+                  _handleDoubleTapDown(details, constraints.maxWidth);
+                },
+                onDoubleTap: () {
+                  if (!isReady) return;
+                  _handleDoubleTapSeek();
+                },
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (isReady)
+                      VideoPlayer(_controller)
+                    else
+                      const Center(child: CircularProgressIndicator()),
 
-                if (isReady && (_showControls || !_controller.value.isPlaying))
-                  _PlayPauseButton(
-                    isPlaying: _controller.value.isPlaying,
-                    onPressed: _togglePlayPause,
-                  ),
+                    if (isReady && _showSeekIndicator)
+                      _SeekIndicator(isBackward: _lastSeekWasBackward),
 
-                if (isReady && _showControls)
-                  Positioned(
-                    bottom: 8,
-                    right: 8,
-                    child: IconButton.filledTonal(
-                      onPressed: _openFullscreen,
-                      icon: const Icon(Icons.fullscreen_rounded),
-                    ),
-                  ),
-
-                if (isReady && _showControls)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: VideoProgressIndicator(
-                      _controller,
-                      allowScrubbing: true,
-                      colors: const VideoProgressColors(
-                        playedColor: Colors.redAccent,
+                    if (isReady &&
+                        (_showControls || !_controller.value.isPlaying))
+                      _PlayPauseButton(
+                        isPlaying: _controller.value.isPlaying,
+                        onPressed: _togglePlayPause,
                       ),
-                    ),
-                  ),
-              ],
-            ),
+
+                    if (isReady && _showControls)
+                      Positioned(
+                        bottom: 8,
+                        right: 8,
+                        child: IconButton.filledTonal(
+                          onPressed: _openFullscreen,
+                          icon: const Icon(Icons.fullscreen_rounded),
+                        ),
+                      ),
+
+                    if (isReady && _showControls)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: VideoProgressIndicator(
+                          _controller,
+                          allowScrubbing: true,
+                          colors: const VideoProgressColors(
+                            playedColor: Colors.redAccent,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -187,6 +244,10 @@ class _FullscreenVideoPlayerScreenState
     extends State<_FullscreenVideoPlayerScreen> {
   bool _showControls = true;
   Timer? _hideTimer;
+  bool _seekBackwardOnDoubleTap = false;
+  bool _showSeekIndicator = false;
+  bool _lastSeekWasBackward = false;
+  Timer? _seekIndicatorTimer;
 
   @override
   void initState() {
@@ -209,6 +270,7 @@ class _FullscreenVideoPlayerScreenState
   @override
   void dispose() {
     _hideTimer?.cancel();
+    _seekIndicatorTimer?.cancel();
     widget.controller.removeListener(_onControllerChanged);
 
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -259,67 +321,120 @@ class _FullscreenVideoPlayerScreenState
     }
   }
 
+  Future<void> _seekBy(Duration offset) async {
+    if (!widget.controller.value.isInitialized) return;
+
+    final position = widget.controller.value.position;
+    final duration = widget.controller.value.duration;
+    final nextMs = (position.inMilliseconds + offset.inMilliseconds).clamp(
+      0,
+      duration.inMilliseconds,
+    );
+    await widget.controller.seekTo(Duration(milliseconds: nextMs));
+    _startAutoHideIfPlaying();
+  }
+
+  void _handleDoubleTapDown(TapDownDetails details, double width) {
+    _seekBackwardOnDoubleTap = details.localPosition.dx < (width / 2);
+  }
+
+  Future<void> _handleDoubleTapSeek() async {
+    _showSeekFeedback(_seekBackwardOnDoubleTap);
+    await _seekBy(
+      _seekBackwardOnDoubleTap
+          ? const Duration(seconds: -10)
+          : const Duration(seconds: 10),
+    );
+  }
+
+  void _showSeekFeedback(bool isBackward) {
+    _seekIndicatorTimer?.cancel();
+    setState(() {
+      _lastSeekWasBackward = isBackward;
+      _showSeekIndicator = true;
+    });
+    _seekIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      setState(() => _showSeekIndicator = false);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final isReady = widget.controller.value.isInitialized;
 
     return Scaffold(
       backgroundColor: Colors.black,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (!isReady) return;
-          _toggleControls();
-        },
-        child: SafeArea(
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: isReady
-                  ? widget.controller.value.aspectRatio
-                  : 16 / 9,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (isReady)
-                    VideoPlayer(widget.controller)
-                  else
-                    const Center(child: CircularProgressIndicator()),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              if (!isReady) return;
+              _toggleControls();
+            },
+            onDoubleTapDown: (details) {
+              if (!isReady) return;
+              _handleDoubleTapDown(details, constraints.maxWidth);
+            },
+            onDoubleTap: () {
+              if (!isReady) return;
+              _handleDoubleTapSeek();
+            },
+            child: SafeArea(
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: isReady
+                      ? widget.controller.value.aspectRatio
+                      : 16 / 9,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (isReady)
+                        VideoPlayer(widget.controller)
+                      else
+                        const Center(child: CircularProgressIndicator()),
 
-                  if (isReady &&
-                      (_showControls || !widget.controller.value.isPlaying))
-                    _PlayPauseButton(
-                      isPlaying: widget.controller.value.isPlaying,
-                      onPressed: _togglePlayPause,
-                    ),
+                      if (isReady && _showSeekIndicator)
+                        _SeekIndicator(isBackward: _lastSeekWasBackward),
 
-                  if (_showControls)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: IconButton.filledTonal(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.fullscreen_exit_rounded),
-                      ),
-                    ),
-
-                  if (isReady && _showControls)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: VideoProgressIndicator(
-                        widget.controller,
-                        allowScrubbing: true,
-                        colors: const VideoProgressColors(
-                          playedColor: Colors.redAccent,
+                      if (isReady &&
+                          (_showControls || !widget.controller.value.isPlaying))
+                        _PlayPauseButton(
+                          isPlaying: widget.controller.value.isPlaying,
+                          onPressed: _togglePlayPause,
                         ),
-                      ),
-                    ),
-                ],
+
+                      if (_showControls)
+                        Positioned(
+                          bottom: 8,
+                          right: 8,
+                          child: IconButton.filledTonal(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.fullscreen_exit_rounded),
+                          ),
+                        ),
+
+                      if (isReady && _showControls)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: VideoProgressIndicator(
+                            widget.controller,
+                            allowScrubbing: true,
+                            colors: const VideoProgressColors(
+                              playedColor: Colors.redAccent,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -337,6 +452,36 @@ class _PlayPauseButton extends StatelessWidget {
       onPressed: onPressed,
       iconSize: 36,
       icon: Icon(isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+    );
+  }
+}
+
+class _SeekIndicator extends StatelessWidget {
+  const _SeekIndicator({required this.isBackward});
+
+  final bool isBackward;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: isBackward ? Alignment.centerLeft : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 36),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black54,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Icon(
+              isBackward ? Icons.replay_10_rounded : Icons.forward_10_rounded,
+              color: Colors.white,
+              size: 32,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
