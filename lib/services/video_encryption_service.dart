@@ -17,6 +17,7 @@ class VideoEncryptionService {
   static const String encryptedExtension = '.venc';
   static const String _keyStorageName = 'video_encryption_key_b64';
   static const String _magic = 'VIDENC1';
+  static const int _maxPlaybackDecryptBytes = 512 * 1024 * 1024;
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
@@ -37,7 +38,17 @@ class VideoEncryptionService {
       return PlayableVideoSource(file: inputFile, isTemporary: false);
     }
 
+    final encryptedSize = await inputFile.length();
+    if (encryptedSize > _maxPlaybackDecryptBytes) {
+      throw const FileSystemException(
+        'Encrypted video is too large to decrypt safely for playback',
+      );
+    }
+
     final bytes = await decryptFileBytes(filePath);
+    if (bytes.isEmpty || !_looksLikeMp4(bytes)) {
+      throw const FileSystemException('Unable to decrypt a valid MP4 video');
+    }
     final tempDir = await getTemporaryDirectory();
     final tempName =
         'play_${DateTime.now().microsecondsSinceEpoch}_${_random.nextInt(1 << 32)}.mp4';
@@ -184,6 +195,14 @@ class VideoEncryptionService {
       if (bytes[i] != _magic.codeUnitAt(i)) return false;
     }
     return true;
+  }
+
+  bool _looksLikeMp4(Uint8List bytes) {
+    if (bytes.length < 12) return false;
+    return bytes[4] == 0x66 &&
+        bytes[5] == 0x74 &&
+        bytes[6] == 0x79 &&
+        bytes[7] == 0x70;
   }
 }
 

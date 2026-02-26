@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../../../services/file_management_service.dart';
@@ -44,6 +46,20 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
   }
 
   Future<void> _deleteFile(String filePath) async {
+    String? fileName;
+    for (final file in _files) {
+      if (file.path == filePath) {
+        fileName = file.name;
+        break;
+      }
+    }
+    final confirmed = await _confirmClear(
+      title: 'Delete downloaded video?',
+      message: fileName == null
+          ? 'This file will be removed from local storage.'
+          : '"$fileName" will be removed from local storage.',
+    );
+    if (!confirmed) return;
     await _fileService.deleteFile(filePath);
     await _refreshFiles();
   }
@@ -55,38 +71,37 @@ class _DownloadVideosTabState extends State<DownloadVideosTab>
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
 
-    late final PlayableVideoSource source;
+    PlayableVideoSource? source;
     try {
       source = await _encryptionService.preparePlayableSource(file.path);
-    } catch (_) {
       if (mounted) {
         Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!mounted) return;
+
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => LocalDownloadVideoPlayerScreen(
+            videoFile: source!.file,
+            title: file.name,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        final message = e is FileSystemException
+            ? e.message
+            : 'Failed to open video';
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Failed to open video')));
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
-      return;
+    } finally {
+      if (source != null) {
+        await _encryptionService.cleanupPlayableSource(source);
+      }
     }
-
-    if (mounted) {
-      Navigator.of(context, rootNavigator: true).pop();
-    }
-
-    if (!mounted) {
-      await _encryptionService.cleanupPlayableSource(source);
-      return;
-    }
-
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LocalDownloadVideoPlayerScreen(
-          videoFile: source.file,
-          title: file.name,
-        ),
-      ),
-    );
-
-    await _encryptionService.cleanupPlayableSource(source);
   }
 
   Future<void> _clearAllFiles() async {
