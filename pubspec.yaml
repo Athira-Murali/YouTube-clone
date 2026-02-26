@@ -19,6 +19,8 @@ dependencies:
   shared_preferences: ^2.5.3
   cached_network_image: ^3.4.1
   video_player: ^2.9.2
+  screen_brightness: ^2.1.7
+  volume_controller: ^3.4.1
 
 
 dev_dependencies:

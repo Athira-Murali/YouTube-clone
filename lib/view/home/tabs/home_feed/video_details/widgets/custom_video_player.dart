@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:screen_brightness/screen_brightness.dart';
 import 'package:video_player/video_player.dart';
+import 'package:volume_controller/volume_controller.dart';
 import 'dart:async';
 
 class CustomVideoPlayer extends StatefulWidget {
@@ -22,6 +24,11 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   bool _showSeekIndicator = false;
   bool _lastSeekWasBackward = false;
   Timer? _seekIndicatorTimer;
+  bool _isBrightnessGesture = true;
+  bool _showLevelIndicator = false;
+  Timer? _levelIndicatorTimer;
+  double _brightnessLevel = 0.5;
+  double _volumeLevel = 0.5;
   double _zoomScale = 1.0;
   double _baseZoomScale = 1.0;
 
@@ -34,6 +41,7 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
             if (!mounted) return;
             setState(() {});
             _controller.addListener(_onControllerChanged);
+            _loadMediaLevels();
             _startAutoHideIfPlaying();
           })
           .catchError((error) {
@@ -56,6 +64,7 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
   void dispose() {
     _hideTimer?.cancel();
     _seekIndicatorTimer?.cancel();
+    _levelIndicatorTimer?.cancel();
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
@@ -154,6 +163,62 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
     }
   }
 
+  Future<void> _loadMediaLevels() async {
+    try {
+      final brightness = await ScreenBrightness().application;
+      if (mounted) {
+        setState(() => _brightnessLevel = brightness.clamp(0.0, 1.0));
+      }
+    } catch (_) {}
+
+    try {
+      VolumeController.instance.showSystemUI = false;
+      final volume = await VolumeController.instance.getVolume();
+      if (mounted) {
+        setState(() => _volumeLevel = volume.clamp(0.0, 1.0));
+      }
+    } catch (_) {}
+  }
+
+  void _showLevelFeedback() {
+    _levelIndicatorTimer?.cancel();
+    if (!_showLevelIndicator) {
+      setState(() => _showLevelIndicator = true);
+    }
+    _levelIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      setState(() => _showLevelIndicator = false);
+    });
+  }
+
+  void _handleVerticalDragStart(DragStartDetails details, double width) {
+    _isBrightnessGesture = details.localPosition.dx < (width / 2);
+    _showLevelFeedback();
+  }
+
+  Future<void> _handleVerticalDragUpdate(
+    DragUpdateDetails details,
+    double height,
+  ) async {
+    final delta = -(details.primaryDelta ?? 0) / height * 1.8;
+    if (_isBrightnessGesture) {
+      final next = (_brightnessLevel + delta).clamp(0.0, 1.0);
+      if ((next - _brightnessLevel).abs() < 0.001) return;
+      setState(() => _brightnessLevel = next);
+      try {
+        await ScreenBrightness().setApplicationScreenBrightness(next);
+      } catch (_) {}
+    } else {
+      final next = (_volumeLevel + delta).clamp(0.0, 1.0);
+      if ((next - _volumeLevel).abs() < 0.001) return;
+      setState(() => _volumeLevel = next);
+      try {
+        await VolumeController.instance.setVolume(next);
+      } catch (_) {}
+    }
+    _showLevelFeedback();
+  }
+
   Future<void> _openFullscreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -208,6 +273,14 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
                   if (!isReady) return;
                   _handleScaleEnd(details);
                 },
+                onVerticalDragStart: (details) {
+                  if (!isReady) return;
+                  _handleVerticalDragStart(details, constraints.maxWidth);
+                },
+                onVerticalDragUpdate: (details) {
+                  if (!isReady) return;
+                  _handleVerticalDragUpdate(details, constraints.maxHeight);
+                },
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -223,6 +296,14 @@ class _CustomVideoPlayerState extends State<CustomVideoPlayer> {
 
                     if (isReady && _showSeekIndicator)
                       _SeekIndicator(isBackward: _lastSeekWasBackward),
+
+                    if (isReady && _showLevelIndicator)
+                      _LevelIndicator(
+                        isBrightness: _isBrightnessGesture,
+                        value: _isBrightnessGesture
+                            ? _brightnessLevel
+                            : _volumeLevel,
+                      ),
 
                     if (isReady &&
                         (_showControls || !_controller.value.isPlaying))
@@ -283,6 +364,11 @@ class _FullscreenVideoPlayerScreenState
   bool _showSeekIndicator = false;
   bool _lastSeekWasBackward = false;
   Timer? _seekIndicatorTimer;
+  bool _isBrightnessGesture = true;
+  bool _showLevelIndicator = false;
+  Timer? _levelIndicatorTimer;
+  double _brightnessLevel = 0.5;
+  double _volumeLevel = 0.5;
   double _zoomScale = 1.0;
   double _baseZoomScale = 1.0;
 
@@ -296,6 +382,7 @@ class _FullscreenVideoPlayerScreenState
     ]);
 
     widget.controller.addListener(_onControllerChanged);
+    _loadMediaLevels();
     _startAutoHideIfPlaying();
   }
 
@@ -308,6 +395,7 @@ class _FullscreenVideoPlayerScreenState
   void dispose() {
     _hideTimer?.cancel();
     _seekIndicatorTimer?.cancel();
+    _levelIndicatorTimer?.cancel();
     widget.controller.removeListener(_onControllerChanged);
 
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -412,6 +500,62 @@ class _FullscreenVideoPlayerScreenState
     }
   }
 
+  Future<void> _loadMediaLevels() async {
+    try {
+      final brightness = await ScreenBrightness().application;
+      if (mounted) {
+        setState(() => _brightnessLevel = brightness.clamp(0.0, 1.0));
+      }
+    } catch (_) {}
+
+    try {
+      VolumeController.instance.showSystemUI = false;
+      final volume = await VolumeController.instance.getVolume();
+      if (mounted) {
+        setState(() => _volumeLevel = volume.clamp(0.0, 1.0));
+      }
+    } catch (_) {}
+  }
+
+  void _showLevelFeedback() {
+    _levelIndicatorTimer?.cancel();
+    if (!_showLevelIndicator) {
+      setState(() => _showLevelIndicator = true);
+    }
+    _levelIndicatorTimer = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      setState(() => _showLevelIndicator = false);
+    });
+  }
+
+  void _handleVerticalDragStart(DragStartDetails details, double width) {
+    _isBrightnessGesture = details.localPosition.dx < (width / 2);
+    _showLevelFeedback();
+  }
+
+  Future<void> _handleVerticalDragUpdate(
+    DragUpdateDetails details,
+    double height,
+  ) async {
+    final delta = -(details.primaryDelta ?? 0) / height * 1.8;
+    if (_isBrightnessGesture) {
+      final next = (_brightnessLevel + delta).clamp(0.0, 1.0);
+      if ((next - _brightnessLevel).abs() < 0.001) return;
+      setState(() => _brightnessLevel = next);
+      try {
+        await ScreenBrightness().setApplicationScreenBrightness(next);
+      } catch (_) {}
+    } else {
+      final next = (_volumeLevel + delta).clamp(0.0, 1.0);
+      if ((next - _volumeLevel).abs() < 0.001) return;
+      setState(() => _volumeLevel = next);
+      try {
+        await VolumeController.instance.setVolume(next);
+      } catch (_) {}
+    }
+    _showLevelFeedback();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isReady = widget.controller.value.isInitialized;
@@ -446,6 +590,14 @@ class _FullscreenVideoPlayerScreenState
               if (!isReady) return;
               _handleScaleEnd(details);
             },
+            onVerticalDragStart: (details) {
+              if (!isReady) return;
+              _handleVerticalDragStart(details, constraints.maxWidth);
+            },
+            onVerticalDragUpdate: (details) {
+              if (!isReady) return;
+              _handleVerticalDragUpdate(details, constraints.maxHeight);
+            },
             child: SafeArea(
               child: Center(
                 child: AspectRatio(
@@ -467,6 +619,14 @@ class _FullscreenVideoPlayerScreenState
 
                       if (isReady && _showSeekIndicator)
                         _SeekIndicator(isBackward: _lastSeekWasBackward),
+
+                      if (isReady && _showLevelIndicator)
+                        _LevelIndicator(
+                          isBrightness: _isBrightnessGesture,
+                          value: _isBrightnessGesture
+                              ? _brightnessLevel
+                              : _volumeLevel,
+                        ),
 
                       if (isReady &&
                           (_showControls || !widget.controller.value.isPlaying))
@@ -548,6 +708,59 @@ class _SeekIndicator extends StatelessWidget {
               isBackward ? Icons.replay_10_rounded : Icons.forward_10_rounded,
               color: Colors.white,
               size: 32,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LevelIndicator extends StatelessWidget {
+  const _LevelIndicator({required this.isBrightness, required this.value});
+
+  final bool isBrightness;
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: isBrightness ? Alignment.centerLeft : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.black54,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: SizedBox(
+            width: 56,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isBrightness
+                        ? Icons.brightness_6_rounded
+                        : Icons.volume_up_rounded,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(height: 10),
+                  RotatedBox(
+                    quarterTurns: -1,
+                    child: SizedBox(
+                      width: 100,
+                      child: LinearProgressIndicator(
+                        value: value,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(99),
+                        backgroundColor: Colors.white24,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
