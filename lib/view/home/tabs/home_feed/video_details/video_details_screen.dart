@@ -48,6 +48,18 @@ class VideoDetailsScreen extends StatelessWidget {
 
 enum _Reaction { none, like, dislike }
 
+enum _VideoQuality {
+  auto('Auto', 'Recommended'),
+  p1080('1080p', 'Full HD'),
+  p720('720p', 'HD'),
+  p480('480p', 'SD'),
+  p360('360p', 'Data saver');
+
+  const _VideoQuality(this.label, this.subtitle);
+  final String label;
+  final String subtitle;
+}
+
 class _VideoActionsSection extends StatefulWidget {
   const _VideoActionsSection({required this.video});
 
@@ -59,6 +71,55 @@ class _VideoActionsSection extends StatefulWidget {
 
 class _VideoActionsSectionState extends State<_VideoActionsSection> {
   _Reaction _reaction = _Reaction.none;
+  _VideoQuality _selectedQuality = _VideoQuality.auto;
+
+  Future<void> _showQualitySheet() async {
+    final selected = await showModalBottomSheet<_VideoQuality>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              const ListTile(
+                title: Text(
+                  'Quality',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              ..._VideoQuality.values.map((quality) {
+                final isSelected = quality == _selectedQuality;
+                return ListTile(
+                  leading: Icon(
+                    isSelected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                  ),
+                  title: Text(quality.label),
+                  subtitle: Text(quality.subtitle),
+                  trailing: isSelected
+                      ? Icon(
+                          Icons.check_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                        )
+                      : null,
+                  onTap: () => Navigator.of(context).pop(quality),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (!mounted || selected == null || selected == _selectedQuality) return;
+
+    setState(() => _selectedQuality = selected);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Video quality set to ${selected.label}')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +171,13 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
                       const SnackBar(content: Text('Video link copied')),
                     );
                   },
+                ),
+                _ActionButton(
+                  icon: Icons.hd_rounded,
+                  activeIcon: Icons.hd_rounded,
+                  label: 'Quality: ${_selectedQuality.label}',
+                  selected: false,
+                  onTap: _showQualitySheet,
                 ),
                 _ActionButton(
                   icon: Icons.download_rounded,
