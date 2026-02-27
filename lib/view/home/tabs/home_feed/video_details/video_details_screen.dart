@@ -15,26 +15,39 @@ class VideoDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(6),
-          children: [
-            CustomVideoPlayer(videoUrl: video.videoUrl),
-            const SizedBox(height: 16),
-            _VideoActionsSection(video: video),
-            const SizedBox(height: 16),
-            Text(video.title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 6),
-            Text(
-              '${video.channelName}  ${video.viewsLabel}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 16),
-            Text('Description', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            ExpandableText(text: video.description),
-          ],
+    return PopScope(
+      canPop: true,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          title: const Text('Video details'),
+        ),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(6),
+            children: [
+              CustomVideoPlayer(videoUrl: video.videoUrl),
+              const SizedBox(height: 16),
+              _VideoActionsSection(video: video),
+              const SizedBox(height: 16),
+              Text(video.title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                '${video.channelName}  ${video.viewsLabel}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Description',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ExpandableText(text: video.description),
+            ],
+          ),
         ),
       ),
     );
