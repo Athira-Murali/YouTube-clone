@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../../../../bloc/download_status_cubit.dart';
 import '../../shared/video_item.dart';
@@ -80,6 +80,15 @@ class _VideoActionsSection extends StatefulWidget {
 class _VideoActionsSectionState extends State<_VideoActionsSection> {
   _Reaction _reaction = _Reaction.none;
   _VideoQuality _selectedQuality = _VideoQuality.auto;
+
+  Future<void> _shareVideo() async {
+    await SharePlus.instance.share(
+      ShareParams(
+        text: 'Watch this video on YouTube-clone:\n${widget.video.videoUrl}',
+        subject: widget.video.title,
+      ),
+    );
+  }
 
   Future<void> _showQualitySheet() async {
     final selected = await showModalBottomSheet<_VideoQuality>(
@@ -178,14 +187,7 @@ class _VideoActionsSectionState extends State<_VideoActionsSection> {
                   activeIcon: Icons.share_rounded,
                   label: 'Share',
                   selected: false,
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(text: widget.video.videoUrl),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Video link copied')),
-                    );
-                  },
+                  onTap: _shareVideo,
                 ),
                 _ActionButton(
                   icon: Icons.hd_rounded,
